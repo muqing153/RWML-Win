@@ -4,7 +4,7 @@
 
 # RWML for Windows
 
-Rusted Warfare 的 Windows 启动器：装上 RWML、管理扩展、调 JVM 参数，从 Steam 照常启动游戏。
+RWML 的 WinUI 风格启动器
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows&logoColor=white)

@@ -43,6 +43,46 @@ public partial class MainWindow : FluentWindow
 
     public void Navigate(string key) => ShowPage(key);
 
+    private string[] GetJarFiles(DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            return [];
+        }
+
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)
+            || _pages.GetValueOrDefault("extensions") is ExtensionsPage { IsImporting: true }
+            || e.Data.GetData(DataFormats.FileDrop) is not string[] paths)
+        {
+            return [];
+        }
+
+        var jars = paths.Where(path => path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (jars.Length > 0)
+        {
+            e.Effects = DragDropEffects.Copy;
+        }
+
+        return jars;
+    }
+
+    private void PreviewFileDrag(object sender, DragEventArgs e) => GetJarFiles(e);
+
+    private async void DropFiles(object sender, DragEventArgs e)
+    {
+        var jars = GetJarFiles(e);
+        if (jars.Length == 0)
+        {
+            return;
+        }
+
+        ShowPage("extensions");
+        await ((ExtensionsPage)PageHost.Content).ImportFilesAsync(jars);
+    }
+
     private void ApplyLanguage()
     {
         var text = _session.Text;
@@ -100,6 +140,10 @@ public partial class MainWindow : FluentWindow
         }
 
         _current = key;
+        foreach (var button in NavPanel.Children.OfType<RadioButton>())
+        {
+            button.IsChecked = Equals(button.Tag, key);
+        }
         // Keep one instance per page so switching away and back preserves install progress,
         // entered fields, loaded catalogs and search text.
         if (!_pages.TryGetValue(key, out var page))

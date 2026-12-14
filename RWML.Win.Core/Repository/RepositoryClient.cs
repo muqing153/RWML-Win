@@ -26,6 +26,7 @@ public sealed class RepositoryClient : IDisposable
     private readonly string _platform;
     private readonly RepositoryTransport _transport;
     private readonly string? _temporaryDirectory;
+    private readonly string? _catalogCachePath;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _catalogGate = new(1, 1);
 
@@ -33,24 +34,69 @@ public sealed class RepositoryClient : IDisposable
     private DateTimeOffset _cachedAt;
 
     public RepositoryClient(Uri index, ExtensionLibrary library, string platform = "jvm",
-        string? temporaryDirectory = null)
+        string? temporaryDirectory = null, string? catalogCacheDirectory = null)
     {
         _index = RepositoryConfig.Validate(index.ToString());
         _library = library;
         _platform = NormalizePlatform(platform);
         _transport = new RepositoryTransport();
         _temporaryDirectory = temporaryDirectory;
+        if (catalogCacheDirectory is not null)
+        {
+            var key = Hex(SHA256.HashData(Encoding.UTF8.GetBytes(_index.AbsoluteUri)));
+            _catalogCachePath = Path.Combine(catalogCacheDirectory, key + ".json");
+        }
     }
 
     public static RepositoryClient Open(ExtensionLibrary library, string dataDirectory) =>
         new(RepositoryConfig.Index(dataDirectory), library, "jvm",
-            dataDirectory.Length == 0 ? null : Path.Combine(dataDirectory, "repository-tmp"));
+            dataDirectory.Length == 0 ? null : Path.Combine(dataDirectory, "repository-tmp"),
+            dataDirectory.Length == 0 ? null : Path.Combine(dataDirectory, "repository-cache"));
 
     public string Platform => _platform;
 
     public Uri Location => _index;
 
     public ExtensionLibrary Library => _library;
+
+    public async Task<Catalog?> ReadCachedCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (_cached is not null)
+            {
+                return _cached;
+            }
+        }
+
+        if (_catalogCachePath is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = new FileStream(_catalogCachePath, FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, bufferSize: 4096, useAsync: true);
+            var length = stream.Length;
+            if (length > MaxIndexBytes)
+            {
+                return null;
+            }
+
+            var bytes = new byte[(int)length];
+            await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
+            var catalog = CatalogParser.Parse(Encoding.UTF8.GetString(bytes), _index);
+            lock (_gate)
+            {
+                return _cached ?? catalog;
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public async Task<Catalog> CatalogAsync(CancellationToken cancellationToken = default) =>
         await LoadAsync(false, cancellationToken).ConfigureAwait(false);
@@ -203,7 +249,8 @@ public sealed class RepositoryClient : IDisposable
             }
 
             var document = await ReadIndexAsync(cancellationToken).ConfigureAwait(false);
-            var catalog = CatalogParser.Parse(document, _index);
+            var catalog = CatalogParser.Parse(Encoding.UTF8.GetString(document), _index);
+            await SaveCatalogCacheAsync(document, cancellationToken).ConfigureAwait(false);
             lock (_gate)
             {
                 _cached = catalog;
@@ -218,7 +265,31 @@ public sealed class RepositoryClient : IDisposable
         }
     }
 
-    private async Task<string> ReadIndexAsync(CancellationToken cancellationToken)
+    private async Task SaveCatalogCacheAsync(byte[] document, CancellationToken cancellationToken)
+    {
+        if (_catalogCachePath is null)
+        {
+            return;
+        }
+
+        var temporary = _catalogCachePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_catalogCachePath)!);
+            await File.WriteAllBytesAsync(temporary, document, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, _catalogCachePath, overwrite: true);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Could not save the repository catalog cache: {0}", failure.Message);
+        }
+        finally
+        {
+            TryDelete(temporary);
+        }
+    }
+
+    private async Task<byte[]> ReadIndexAsync(CancellationToken cancellationToken)
     {
         using var response = await _transport.GetAsync(_index, "application/json",
             IndexReadTimeoutMillis, cancellationToken).ConfigureAwait(false);
@@ -249,7 +320,7 @@ public sealed class RepositoryClient : IDisposable
             buffer.Write(chunk, 0, count);
         }
 
-        return Encoding.UTF8.GetString(buffer.ToArray());
+        return buffer.ToArray();
     }
 
     private async Task<InstallReport> InstallEntryAsync(CatalogEntry entry, string target,

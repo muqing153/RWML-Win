@@ -8,7 +8,7 @@
                  SizeToContent="Height"
                  ResizeMode="NoResize"
                  ShowInTaskbar="False"
-                 FontFamily="Segoe UI Variable Text, Segoe UI"
+                 FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}"
                  WindowStartupLocation="CenterOwner"
                  WindowBackdropType="Mica"
                  ExtendsContentIntoTitleBar="True">

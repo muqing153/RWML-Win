@@ -19,7 +19,7 @@ public partial class RepositoryPage : UserControl
     private readonly ObservableCollection<UpdateRow> _updates = new();
     private Catalog? _catalog;
     private bool _busy;
-    private bool _loaded;
+    private bool _loadPending;
 
     public RepositoryPage(LauncherSession session, MainWindow window)
     {
@@ -50,18 +50,11 @@ public partial class RepositoryPage : UserControl
         RefreshButton.Content = _text.M("extensions.browseRefresh");
         UpdatesTitle.Text = _text.T("Available updates", "可用更新");
         UpdateAllButton.Content = _text.M("extensions.updateAll");
-        UpdatesInfo.Text = _text.T("Checking the catalog…", "正在检查目录…");
         UpdatesEmpty.Text = _text.M("extensions.noUpdates");
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (_loaded)
-        {
-            return;
-        }
-
-        _loaded = true;
         if (!string.IsNullOrWhiteSpace(
                 Environment.GetEnvironmentVariable(RepositoryConfig.EnvironmentVariable)))
         {
@@ -70,17 +63,14 @@ public partial class RepositoryPage : UserControl
                 "当前会话由环境变量 RWML_REPOSITORY_INDEX 覆盖此地址。");
         }
 
-        // Do not fetch on open: an unreachable catalog would leave the page stuck in "loading".
-        // The user starts the transfer explicitly with Refresh.
-        Status.Text = _text.T("Click refresh to load the catalog.", "点击刷新加载目录。");
-        UpdatesInfo.Text = _text.T("Catalog not loaded yet.", "目录尚未加载。");
-        UpdatesEmpty.Visibility = Visibility.Collapsed;
+        await LoadAsync();
     }
 
-    private async Task LoadAsync(bool refresh)
+    private async Task LoadAsync()
     {
         if (_busy)
         {
+            _loadPending = true;
             return;
         }
 
@@ -89,39 +79,43 @@ public partial class RepositoryPage : UserControl
         Progress.Visibility = Visibility.Visible;
         Progress.IsIndeterminate = true;
         Status.Text = _text.M("extensions.browseLoading");
+        var repository = _session.Repository;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try
         {
-            _catalog = refresh
-                ? await _session.Repository.RefreshAsync(timeout.Token)
-                : await _session.Repository.CatalogAsync(timeout.Token);
-            CatalogInfo.Text = _text.T(
-                _catalog.Size + " extensions · generated " + Display(_catalog.GeneratedAt)
-                + " · " + _session.Repository.Location,
-                _catalog.Size + " 个扩展 · 生成于 " + Display(_catalog.GeneratedAt)
-                + " · " + _session.Repository.Location);
-            Status.Text = _text.F("extensions.repositoryCache", Display(_catalog.GeneratedAt));
-            RebuildUpdates();
+            var cached = await repository.ReadCachedCatalogAsync(timeout.Token);
+            if (!ReferenceEquals(repository, _session.Repository))
+            {
+                return;
+            }
+
+            if (cached is not null)
+            {
+                ShowCatalog(cached, repository);
+            }
+
+            var catalog = await repository.RefreshAsync(timeout.Token);
+            if (ReferenceEquals(repository, _session.Repository))
+            {
+                ShowCatalog(catalog, repository);
+                Status.Text = _text.F("extensions.repositoryCache", Display(catalog.GeneratedAt));
+            }
         }
         catch (OperationCanceledException)
         {
-            _catalog = null;
-            _updates.Clear();
-            UpdatesEmpty.Visibility = Visibility.Visible;
-            UpdatesInfo.Text = string.Empty;
-            CatalogInfo.Text = string.Empty;
-            Status.Text = _text.T("The catalog request timed out. Check the address and try again.",
-                "目录请求超时，请检查地址后重试。");
+            if (ReferenceEquals(repository, _session.Repository))
+            {
+                Status.Text = _text.T("Loading the catalog timed out. Try refreshing.",
+                    "加载目录超时，请尝试刷新。");
+            }
             _session.Log("Repository request timed out.");
         }
         catch (Exception failure)
         {
-            _catalog = null;
-            _updates.Clear();
-            UpdatesEmpty.Visibility = Visibility.Visible;
-            UpdatesInfo.Text = string.Empty;
-            CatalogInfo.Text = string.Empty;
-            Status.Text = _text.F("extensions.browseOffline", failure.Message);
+            if (ReferenceEquals(repository, _session.Repository))
+            {
+                Status.Text = _text.F("extensions.browseOffline", failure.Message);
+            }
             _session.Log("Repository unavailable: " + failure);
         }
         finally
@@ -129,7 +123,39 @@ public partial class RepositoryPage : UserControl
             Progress.Visibility = Visibility.Collapsed;
             _busy = false;
             SetBusy(false);
+            await LoadPendingAsync();
         }
+    }
+
+    private async Task LoadPendingAsync()
+    {
+        if (_loadPending)
+        {
+            _loadPending = false;
+            await LoadAsync();
+        }
+    }
+
+    private void ShowCatalog(Catalog catalog, RepositoryClient repository)
+    {
+        _catalog = catalog;
+        var generated = Display(catalog.GeneratedAt);
+        CatalogInfo.Text = _text.T(
+            catalog.Size + " extensions · generated " + generated + " · " + repository.Location,
+            catalog.Size + " 个扩展 · 生成于 " + generated + " · " + repository.Location);
+        RebuildUpdates();
+    }
+
+    private void ClearCatalog()
+    {
+        _catalog = null;
+        _updates.Clear();
+        CatalogInfo.Text = string.Empty;
+        UpdatesInfo.Text = string.Empty;
+        UpdatesInfo.Visibility = Visibility.Collapsed;
+        UpdatesEmpty.Visibility = Visibility.Collapsed;
+        Status.Text = _text.T("No catalog loaded. Click Refresh to download it.",
+            "尚未加载目录，点击刷新获取。");
     }
 
     private static string Display(string value) =>
@@ -163,8 +189,9 @@ public partial class RepositoryPage : UserControl
         }
 
         UpdatesInfo.Text = _updates.Count == 0
-            ? _text.M("extensions.noUpdates")
+            ? string.Empty
             : _text.F("extensions.updatesAvailable", _updates.Count);
+        UpdatesInfo.Visibility = _updates.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdatesEmpty.Visibility = _updates.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateAllButton.IsEnabled = !_busy && _updates.Count > 0;
     }
@@ -199,18 +226,9 @@ public partial class RepositoryPage : UserControl
         {
             _session.UseRepositoryIndex(value);
             SourceBox.Text = _session.Repository.Location.ToString();
-            _catalog = null;
-            _updates.Clear();
-            if (_busy)
-            {
-                SourceStatus.Text = _text.T(
-                    "Catalog address saved; refresh when the current load finishes.",
-                    "目录地址已保存，当前加载完成后请刷新。");
-                return;
-            }
-
+            ClearCatalog();
             SourceStatus.Text = _text.T("Catalog address saved.", "目录地址已保存。");
-            await LoadAsync(refresh: true);
+            await LoadAsync();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
             or ArgumentException)
@@ -225,18 +243,9 @@ public partial class RepositoryPage : UserControl
         try
         {
             _session.UseRepositoryIndex(RepositoryConfig.DefaultIndex);
-            _catalog = null;
-            _updates.Clear();
-            if (_busy)
-            {
-                SourceStatus.Text = _text.T(
-                    "The default catalog is in use; refresh when the current load finishes.",
-                    "已恢复默认目录，当前加载完成后请刷新。");
-                return;
-            }
-
+            ClearCatalog();
             SourceStatus.Text = _text.T("The default catalog is in use.", "已恢复默认目录。");
-            await LoadAsync(refresh: true);
+            await LoadAsync();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
             or ArgumentException)
@@ -262,7 +271,7 @@ public partial class RepositoryPage : UserControl
         }
     }
 
-    private async void RefreshClick(object sender, RoutedEventArgs e) => await LoadAsync(refresh: true);
+    private async void RefreshClick(object sender, RoutedEventArgs e) => await LoadAsync();
 
     private async void UpdateClick(object sender, RoutedEventArgs e)
     {
@@ -322,6 +331,7 @@ public partial class RepositoryPage : UserControl
             _busy = false;
             RebuildUpdates();
             SetBusy(false);
+            await LoadPendingAsync();
         }
     }
 

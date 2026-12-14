@@ -52,7 +52,8 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock x:Name="UpdatesTitle" Style="{StaticResource SectionTitle}" />
-                            <TextBlock x:Name="UpdatesInfo" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                            <TextBlock x:Name="UpdatesInfo" Style="{StaticResource Muted}"
+                                       Margin="0,6,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <ui:Button x:Name="UpdateAllButton" Grid.Column="1" Padding="16,7"
                                 Appearance="Primary" Click="UpdateAllClick" />

@@ -53,6 +53,8 @@ public partial class ExtensionsPage : UserControl
         InstalledSearch.ToolTip = _text.M("extensions.search");
         BrowseSearch.ToolTip = _text.M("extensions.browseSearch");
         ImportButton.Content = _text.M("extensions.import");
+        ImportButton.ToolTip = _text.T("Drop JAR files anywhere in the launcher to install them.",
+            "将一个或多个 JAR 文件拖到启动器窗口即可安装。");
         RefreshButton.Content = _text.M("extensions.refresh");
         OpenExtensionsButton.Content = _text.T("Open folder", "打开目录");
         BrowseRefreshButton.Content = _text.M("extensions.browseRefresh");
@@ -401,7 +403,31 @@ public partial class ExtensionsPage : UserControl
             return;
         }
 
-        await ImportFileAsync(dialog.FileName, replace: false);
+        await ImportFilesAsync([dialog.FileName]);
+    }
+
+    internal bool IsImporting { get; private set; }
+
+    internal async Task ImportFilesAsync(string[] paths)
+    {
+        IsImporting = true;
+        ImportButton.IsEnabled = false;
+        try
+        {
+            InstalledTab.IsSelected = true;
+            InstalledSearch.Clear();
+            foreach (var path in paths)
+            {
+                await ImportFileAsync(path, replace: false);
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+            ImportButton.IsEnabled = true;
+            RefreshInstalled();
+            RebuildBrowse();
+        }
     }
 
     private async Task ImportFileAsync(string path, bool replace)
@@ -440,25 +466,24 @@ public partial class ExtensionsPage : UserControl
 
                 _session.Log("Imported " + entry.Id + " " + entry.Version + " from "
                              + Path.GetFileName(path));
-
             }
-
-            RefreshInstalled();
-            RebuildBrowse();
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException
             or UnauthorizedAccessException or ExtensionException)
         {
-            if (!replace && LooksLikeConflict(failure.Message)
-                && await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.replace"),
-                    _text.M("extensions.replaceConfirm"), _text.M("common.yes"),
-                    _text.M("common.no")))
+            if (!replace && LooksLikeConflict(failure.Message))
             {
-                await ImportFileAsync(path, replace: true);
+                var prompt = Path.GetFileName(path) + Environment.NewLine + _text.M("extensions.replaceConfirm");
+                if (await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.replace"),
+                    prompt, _text.M("common.yes"), _text.M("common.no")))
+                {
+                    await ImportFileAsync(path, replace: true);
+                }
+
                 return;
             }
 
-            ShowError(failure.Message);
+            ShowError(Path.GetFileName(path) + Environment.NewLine + failure.Message);
         }
     }
 

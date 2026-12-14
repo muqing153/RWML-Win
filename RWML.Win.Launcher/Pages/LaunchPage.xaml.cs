@@ -244,10 +244,13 @@ public partial class LaunchPage : UserControl
         ProgressText.Text = _text.M("launcher.loading");
         StartHint.Text = _text.M("launcher.loading");
 
+        GameProcessJob? job = null;
         try
         {
+            job = GameProcessJob.Create(_session.Log);
             var monitor = LaunchService.StartGame(_session.GameDirectory,
                 _session.ForwardedArguments, _session.Log);
+            job?.Assign(monitor.Process, _session.Log);
             _session.Log("Game started. PID " + monitor.Process.Id);
 
             monitor.ProgressChanged += progress =>
@@ -270,8 +273,11 @@ public partial class LaunchPage : UserControl
                 StartButton.IsEnabled = _session.HasGameExecutable;
                 StartHint.Text = _text.M("launcher.failed");
                 _busy = false;
-                _ = monitor.Completion.ContinueWith(_ => monitor.Dispose(),
-                    TaskScheduler.Default);
+                _ = monitor.Completion.ContinueWith(_ =>
+                {
+                    monitor.Dispose();
+                    job?.Dispose();
+                }, TaskScheduler.Default);
                 return;
             }
 
@@ -300,6 +306,7 @@ public partial class LaunchPage : UserControl
                 _busy = false;
                 var lateCode = await monitor.Completion;
                 monitor.Dispose();
+                job?.Dispose();
                 Application.Current.Shutdown(lateCode);
                 return;
             }
@@ -310,10 +317,12 @@ public partial class LaunchPage : UserControl
             _window.Hide();
             var exitCode = await monitor.Completion;
             monitor.Dispose();
+            job?.Dispose();
             Application.Current.Shutdown(exitCode);
         }
         catch (Exception failure)
         {
+            job?.Dispose();
             _session.Log("Launch failed: " + failure);
             _busy = false;
             ProgressBar.Visibility = Visibility.Collapsed;

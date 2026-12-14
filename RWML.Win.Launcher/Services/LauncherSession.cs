@@ -59,7 +59,8 @@ public sealed class LauncherSession : IDisposable
 
     /// <summary>
     /// True when Steam started the wrapper (the launcher is the game executable). The launcher
-    /// then runs the game headless and stays alive for the lifetime of the Steam session.
+    /// shows its page first, then hides the window once the game starts and stays alive for the
+    /// lifetime of the Steam session.
     /// </summary>
     public bool SessionMode { get; }
 

@@ -3,7 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 
-using Rwml.Win.Core.Launch;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 
@@ -23,25 +22,10 @@ public partial class App : Application
         try
         {
             _session = LauncherSession.Create(e.Args);
-            if (_session.SessionMode)
-            {
-                if (!CanHostSession(_session))
-                {
-                    // Something needs a decision (a missing executable or a stale extension
-                    // version choice); fall through to the normal window.
-                    _session.Log("Opening the launcher window before starting the game.");
-                }
-                else
-                {
-                    // Steam started the wrapper directly. No window is created: the launcher runs
-                    // the game and stays alive so Steam keeps the session, overlay and playtime.
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                    var code = RunSession(_session);
-                    Shutdown(code);
-                    return;
-                }
-            }
 
+            // Steam starts the wrapper as the game executable. Always show the launcher page
+            // first so the user reviews extensions and starts the game explicitly; after staging
+            // completes the window hides and this process stays alive for the Steam session.
             var window = new MainWindow(_session);
             MainWindow = window;
             window.Show();
@@ -56,38 +40,6 @@ public partial class App : Application
             _session?.Dispose();
             _session = null;
             Shutdown(2);
-        }
-    }
-
-    private static bool CanHostSession(LauncherSession session)
-    {
-        if (session.Library.VersionSelectionRequired)
-        {
-            session.Log("Automatic start deferred: an extension version must be chosen.");
-            return false;
-        }
-
-        if (!session.HasGameExecutable)
-        {
-            session.Log("Automatic start deferred: no game executable was found.");
-            return false;
-        }
-
-
-        return true;
-    }
-
-    private int RunSession(LauncherSession session)
-    {
-        try
-        {
-            return GameSession.Run(session.GameDirectory, session.ForwardedArguments, session.Log);
-        }
-        catch (Exception failure)
-        {
-            session.Log("Automatic start failed: " + failure);
-            ShowError(MainWindow, failure.Message);
-            return 1;
         }
     }
 

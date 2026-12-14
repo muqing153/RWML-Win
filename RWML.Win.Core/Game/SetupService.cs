@@ -97,7 +97,7 @@ public static class SetupService
     {
         var directory = Path.GetFullPath(gameDirectory);
         GameLocator.VerifyInstallation(directory);
-        GameInstaller.EnsureGameStopped();
+        GameInstaller.EnsureGameStopped(directory);
         GameInstaller.ValidatePayload(payload.Path);
 
         var payloadAssembly = assembly ?? PayloadAssembly();
@@ -137,7 +137,7 @@ public static class SetupService
             throw new InvalidOperationException("The selected directory is not a Rusted Warfare installation.");
         }
 
-        GameInstaller.EnsureGameStopped();
+        GameInstaller.EnsureGameStopped(directory);
         var payloadAssembly = assembly ?? PayloadAssembly();
         var written = new List<EntryTarget>();
         try
@@ -178,7 +178,7 @@ public static class SetupService
             throw new InvalidOperationException("The selected game directory does not exist.");
         }
 
-        GameInstaller.EnsureGameStopped();
+        GameInstaller.EnsureGameStopped(directory);
         var backupJar = Path.Combine(directory, GameInstaller.BackupName);
         if (File.Exists(backupJar))
         {
@@ -210,7 +210,7 @@ public static class SetupService
             {
                 try
                 {
-                    File.Copy(backupExe, executable, true);
+                    ReplaceEntryFile(backupExe, executable, log);
                     log?.Invoke("Restored the original " + pair.Name + ".");
                 }
                 catch (UnauthorizedAccessException)
@@ -255,6 +255,74 @@ public static class SetupService
     }
 
     private sealed record EntryTarget(string Executable, string Backup, bool BackupCreated);
+
+    /// <summary>
+    /// Writes <paramref name="source"/> over <paramref name="target"/>. A running launcher keeps
+    /// its image locked against overwrite but allows a rename, so move it aside and write the new
+    /// binary; the stale image is removed once the process has exited or on a later install.
+    /// </summary>
+    private static void ReplaceEntryFile(string source, string target, Action<string>? log)
+    {
+        ClearStaleEntries(target);
+
+        try
+        {
+            File.Copy(source, target, true);
+            return;
+        }
+        catch (IOException)
+        {
+            // The launcher window is probably open and holds its executable mapped.
+        }
+
+        var stale = target + ".rwml-stale-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            File.Move(target, stale, false);
+        }
+        catch (IOException failure)
+        {
+            throw new IOException(
+                "The launcher executable is in use. Close the RWML launcher window and run setup again.",
+                failure);
+        }
+
+        try
+        {
+            File.Copy(source, target, false);
+        }
+        catch
+        {
+            TryDelete(target);
+            File.Move(stale, target, false);
+            throw;
+        }
+
+        log?.Invoke("Replaced the running launcher; restart it to use the new version.");
+        TryDelete(stale);
+    }
+
+    private static void ClearStaleEntries(string target)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(target);
+            if (directory is null)
+            {
+                return;
+            }
+
+            foreach (var stale in Directory.GetFiles(directory,
+                         Path.GetFileName(target) + ".rwml-stale-*"))
+            {
+                TryDelete(stale);
+            }
+        }
+        catch (Exception)
+        {
+            // Leftovers of an earlier update are harmless; the next install retries.
+        }
+    }
 
     /// <summary>
     /// Replaces every native launcher that exists with this wrapper and keeps the originals as
@@ -306,7 +374,7 @@ public static class SetupService
                         "The embedded Windows launcher is damaged; installation was aborted.");
                 }
 
-                File.Copy(staged, executable, true);
+                ReplaceEntryFile(staged, executable, log);
             }
             finally
             {
@@ -325,7 +393,7 @@ public static class SetupService
             {
                 if (File.Exists(item.Backup))
                 {
-                    File.Copy(item.Backup, item.Executable, true);
+                    ReplaceEntryFile(item.Backup, item.Executable, log);
                 }
                 else if (item.BackupCreated)
                 {

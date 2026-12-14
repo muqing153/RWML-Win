@@ -33,7 +33,19 @@ public static class GameInstaller
     public const string BackupName = JarName + ".original";
     public const string Marker = "io/github/rwml/desktop/DesktopRuntime.class";
 
-    private static readonly string[] GameProcesses = { "Rusted Warfare", "Rusted Warfare - 64" };
+    /// <summary>
+    /// Process names that can belong to the vanilla 32/64-bit entry points. Windows reports the
+    /// backed-up binaries under their full file name (the <c>.rwml-original</c> suffix is the
+    /// extension), while the wrapper keeps the bare name.
+    /// </summary>
+    private static readonly string[] GameProcesses =
+    {
+        "Rusted Warfare",
+        "Rusted Warfare.exe",
+        "Rusted Warfare - 64",
+        "Rusted Warfare.exe.rwml-original",
+        "Rusted Warfare - 64.exe.rwml-original",
+    };
 
     /// <summary>RWML version written to <c>rwml-install.json</c>.</summary>
     public static string Version
@@ -54,7 +66,7 @@ public static class GameInstaller
         }
 
         GameLocator.VerifyInstallation(directory);
-        EnsureGameStopped();
+        EnsureGameStopped(directory);
         ValidatePayload(payloadPath);
 
         var payloadHash = Sha256(payloadPath);
@@ -160,7 +172,7 @@ public static class GameInstaller
             throw new InvalidOperationException("The original backup game-lib.jar.original was not found.");
         }
 
-        EnsureGameStopped();
+        EnsureGameStopped(directory);
         var target = Path.Combine(directory, JarName);
         try
         {
@@ -226,14 +238,74 @@ public static class GameInstaller
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
-    public static void EnsureGameStopped()
+    /// <summary>
+    /// Rejects an install while this game directory's binaries are running. The RWML wrapper
+    /// shares the executable name with the game and a quick launcher window is harmless, so
+    /// process name alone is not enough: the path decides whether it is the wrapper, the game, or
+    /// an unrelated copy in another directory.
+    /// </summary>
+    public static void EnsureGameStopped(string? directory = null)
     {
+        var root = string.IsNullOrWhiteSpace(directory) ? null : Path.GetFullPath(directory);
         foreach (var name in GameProcesses)
         {
-            if (Process.GetProcessesByName(name).Length > 0)
+            foreach (var process in Process.GetProcessesByName(name))
             {
-                throw new InvalidOperationException("The game is running. Exit the game first.");
+                using (process)
+                {
+                    if (process.Id == Environment.ProcessId)
+                    {
+                        continue;
+                    }
+
+                    var path = TryProcessPath(process);
+                    if (root is not null && path is not null)
+                    {
+                        if (!IsInside(root, path))
+                        {
+                            // A different installation; it holds no handle on this directory.
+                            continue;
+                        }
+
+                        if (IsLauncher(path))
+                        {
+                            // The wrapper does not open the engine jar, so replacing files is safe.
+                            continue;
+                        }
+                    }
+
+                    throw new InvalidOperationException("The game is running. Exit the game first.");
+                }
             }
+        }
+    }
+
+    private static bool IsLauncher(string path)
+    {
+        var file = Path.GetFileName(path);
+        return string.Equals(file, GameLocator.MaximumExecutable, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(file, GameLocator.Executable, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsInside(string root, string path)
+    {
+        var full = Path.GetFullPath(path);
+        var prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                     + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(full, root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? TryProcessPath(Process process)
+    {
+        try
+        {
+            return process.MainModule?.FileName;
+        }
+        catch (Exception)
+        {
+            // Elevated or protected processes deny module access; treat the path as unknown.
+            return null;
         }
     }
 

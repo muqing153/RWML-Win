@@ -59,7 +59,7 @@ public partial class SetupWindow : FluentWindow
         SubtitleText.Text = "安装 RWML 引擎、原生 Windows 启动器与 Steam 垫片。"
                             + "Steam 将直接启动本包装器，游戏会话、覆盖层与时长统计保持不变。";
         FolderTitle.Text = "游戏目录";
-        BrowseButton.Content = "浏览…";
+        BrowseButton.Content = "浏览";
         DetectButton.Content = "自动检测";
         JavaCheck.Content = "预先安装 Java 25 到游戏目录";
         JavaHint.Text = string.Empty;

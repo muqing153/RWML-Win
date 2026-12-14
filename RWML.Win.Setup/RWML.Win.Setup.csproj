@@ -8,7 +8,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\rwml.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <PayloadRoot>$(MSBuildThisFileDirectory)..\artifacts\payload\</PayloadRoot>
+    <!-- Restore the publish RID up front so direct Publish/MSBuild invocations (Rider publish
+         profile, `msbuild -t:Publish`) do not fail with NETSDK1047. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Intermediate cache for the packed launcher payload. Lives inside obj/ so a build never
+         leaves generated files at the repository root; a clean simply forces a repack. -->
+    <PayloadRoot>$(MSBuildThisFileDirectory)obj\payload\</PayloadRoot>
     <LauncherZip>$(PayloadRoot)rwmlpayload.launcher.zip</LauncherZip>
     <LauncherProject>$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\RWML.Win.Launcher.csproj</LauncherProject>
     <LauncherPublishDir>$(PayloadRoot)launcher</LauncherPublishDir>
@@ -59,7 +64,7 @@
           Outputs="$(LauncherZip)"
           Condition="'$(SkipLauncherPayload)' != 'true'">
     <MakeDir Directories="$(PayloadRoot)" />
-    <Exec Command="&quot;$(DotnetExe)&quot; publish &quot;$(LauncherProject)&quot; -c $(Configuration) -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o &quot;$(LauncherPublishDir)&quot; --nologo"
+    <Exec Command="&quot;$(DotnetExe)&quot; publish &quot;$(LauncherProject)&quot; -c $(Configuration) -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -o &quot;$(LauncherPublishDir)&quot; --nologo"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
     <Delete Files="$(LauncherZip)" />
     <ZipDirectory SourceDirectory="$(LauncherPublishDir)"

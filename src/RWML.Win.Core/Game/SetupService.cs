@@ -1,0 +1,398 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Reflection;
+
+namespace Rwml.Win.Core.Game;
+
+/// <summary>Current state of one game directory for the installer UI and CLI.</summary>
+public sealed record SetupStatus(
+    string GameDirectory,
+    string? InstalledVersion,
+    bool GameInstalled,
+    bool EntryInstalled,
+    bool JavaInstalled)
+{
+    public bool Installed => GameInstalled && EntryInstalled;
+}
+
+/// <summary>Result of the wrapper + engine installation.</summary>
+public sealed class SetupOutcome
+{
+    public required InstallOutcome Engine { get; init; }
+
+    public required string LauncherVersion { get; init; }
+
+    public required bool EntryInstalled { get; init; }
+
+    public bool Repaired { get; init; }
+}
+
+/// <summary>
+/// Installs the standalone Windows wrapper. The launcher itself becomes the game executable:
+/// <c>Rusted Warfare.exe</c> and <c>Rusted Warfare - 64.exe</c> are replaced with the launcher (the
+/// originals are kept as <c>.rwml-original</c>) so Steam starts the WPF launcher directly. The
+/// RWML engine jar is installed next to it. Restore reverses all of it without touching extensions
+/// or saves.
+/// </summary>
+public static class SetupService
+{
+    public const string LauncherResource = "rwmlpayload.launcher.zip";
+    public const string PayloadExecutableName = "RWML.Launcher.exe";
+    public const string EntryBackupName = GameLocator.ExecutableBackup;
+    public const string MaximumEntryBackupName = GameLocator.MaximumExecutableBackup;
+
+    /// <summary>Launcher folder used by older wrapper builds; removed on install and restore.</summary>
+    public const string LegacyLauncherDirectoryName = "rwml-win";
+
+    public static string Version => GameInstaller.Version;
+
+    public static string EntryBackupPath(string gameDirectory) =>
+        Path.Combine(gameDirectory, EntryBackupName);
+
+    public static string MaximumEntryBackupPath(string gameDirectory) =>
+        Path.Combine(gameDirectory, MaximumEntryBackupName);
+
+    public static string LegacyLauncherDirectory(string gameDirectory) =>
+        Path.Combine(gameDirectory, LegacyLauncherDirectoryName);
+
+    public static bool HasPayload(Assembly? assembly = null) =>
+        Resource(assembly ?? PayloadAssembly(), LauncherResource) is not null;
+
+    /// <summary>
+    /// The setup executable carries the payload. Falling back to the executing assembly would
+    /// look inside this library, where no resources exist.
+    /// </summary>
+    private static Assembly PayloadAssembly() =>
+        Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+
+    public static SetupStatus Inspect(string gameDirectory)
+    {
+        var state = InstallState.Read(gameDirectory);
+        return new SetupStatus(
+            gameDirectory,
+            state?.Version,
+            GameLocator.IsGameDirectory(gameDirectory) && GameInstaller.IsRwmlJar(
+                Path.Combine(gameDirectory, GameLocator.JarName)),
+            HasEntry(gameDirectory),
+            JavaRuntime.BundledHome(gameDirectory) is not null);
+    }
+
+    /// <summary>
+    /// True when every launch entry point Steam and the desktop shortcut can use is the wrapper:
+    /// the 64-bit executable must be the launcher, and the 32-bit one must either be absent or the
+    /// launcher as well.
+    /// </summary>
+    public static bool HasEntry(string gameDirectory)
+    {
+        var executable32 = Path.Combine(gameDirectory, GameLocator.Executable);
+        return IsWrapper(Path.Combine(gameDirectory, GameLocator.MaximumExecutable))
+               && (!File.Exists(executable32) || IsWrapper(executable32));
+    }
+
+    /// <summary>Installs the wrapper entry point and then the engine jar.</summary>
+    public static SetupOutcome Install(string gameDirectory, GamePayload payload,
+        Assembly? assembly = null, Action<string>? log = null)
+    {
+        var directory = Path.GetFullPath(gameDirectory);
+        GameLocator.VerifyInstallation(directory);
+        GameInstaller.EnsureGameStopped();
+        GameInstaller.ValidatePayload(payload.Path);
+
+        var payloadAssembly = assembly ?? PayloadAssembly();
+        var written = new List<EntryTarget>();
+        try
+        {
+            InstallEntry(payloadAssembly, directory, written, log);
+
+            var engine = GameInstaller.Install(directory, payload.Path, null, log);
+            RemoveLegacyLauncher(directory, log);
+            WrapperState.Create(Version, JavaRuntime.BundledHome(directory) is not null)
+                .Write(directory);
+            log?.Invoke("Installed RWML for Windows " + Version + ".");
+
+            return new SetupOutcome
+            {
+                Engine = engine,
+                LauncherVersion = Version,
+                EntryInstalled = true,
+            };
+        }
+        catch
+        {
+            // A failed install must never leave Steam pointing at a launcher without the engine.
+            RollbackEntry(written, log);
+            throw;
+        }
+    }
+
+    /// <summary>Writes the launcher entry point again without replacing the engine jar.</summary>
+    public static SetupOutcome Repair(string gameDirectory, Assembly? assembly = null,
+        Action<string>? log = null)
+    {
+        var directory = Path.GetFullPath(gameDirectory);
+        if (!GameLocator.IsGameDirectory(directory))
+        {
+            throw new InvalidOperationException("The selected directory is not a Rusted Warfare installation.");
+        }
+
+        GameInstaller.EnsureGameStopped();
+        var payloadAssembly = assembly ?? PayloadAssembly();
+        var written = new List<EntryTarget>();
+        try
+        {
+            InstallEntry(payloadAssembly, directory, written, log);
+            RemoveLegacyLauncher(directory, log);
+            WrapperState.Create(Version, JavaRuntime.BundledHome(directory) is not null)
+                .Write(directory);
+            log?.Invoke("Repaired RWML for Windows " + Version + ".");
+            return new SetupOutcome
+            {
+                Engine = new InstallOutcome
+                {
+                    GameDirectory = directory,
+                    Version = InstallState.Read(directory)?.Version ?? string.Empty,
+                    InstalledSha256 = GameInstaller.Sha256(Path.Combine(directory, GameLocator.JarName)),
+                    OriginalBackedUp = File.Exists(Path.Combine(directory, GameInstaller.BackupName)),
+                    BundledRuntime = JavaRuntime.BundledHome(directory) is not null,
+                },
+                LauncherVersion = Version,
+                EntryInstalled = true,
+                Repaired = true,
+            };
+        }
+        catch
+        {
+            RollbackEntry(written, log);
+            throw;
+        }
+    }
+
+    /// <summary>Restores the vanilla jar and executables and removes the wrapper metadata.</summary>
+    public static bool Restore(string gameDirectory, Action<string>? log = null)
+    {
+        var directory = Path.GetFullPath(gameDirectory);
+        if (!Directory.Exists(directory))
+        {
+            throw new InvalidOperationException("The selected game directory does not exist.");
+        }
+
+        GameInstaller.EnsureGameStopped();
+        var backupJar = Path.Combine(directory, GameInstaller.BackupName);
+        if (File.Exists(backupJar))
+        {
+            try
+            {
+                File.Copy(backupJar, Path.Combine(directory, GameLocator.JarName), true);
+                log?.Invoke("Restored the original game-lib.jar.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                throw new IOException("No write permission. Close the game and run setup as administrator.");
+            }
+        }
+        else
+        {
+            log?.Invoke("No game-lib.jar.original backup was found; the engine jar was left unchanged.");
+        }
+
+        var entryRestored = true;
+        foreach (var pair in new[]
+                 {
+                     (Name: GameLocator.MaximumExecutable, Backup: MaximumEntryBackupName),
+                     (Name: GameLocator.Executable, Backup: EntryBackupName),
+                 })
+        {
+            var executable = Path.Combine(directory, pair.Name);
+            var backupExe = Path.Combine(directory, pair.Backup);
+            if (File.Exists(backupExe))
+            {
+                try
+                {
+                    File.Copy(backupExe, executable, true);
+                    log?.Invoke("Restored the original " + pair.Name + ".");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    throw new IOException(
+                        "No write permission. Close the game and run setup as administrator.");
+                }
+            }
+            else if (IsWrapper(executable))
+            {
+                entryRestored = false;
+                log?.Invoke("The original " + pair.Name
+                            + " backup is missing; Steam still points at the wrapper.");
+            }
+        }
+
+        RemoveLegacyLauncher(directory, log);
+        TryDelete(WrapperState.PathFor(directory));
+        JavaRuntime.RemoveBundled(directory, log);
+        log?.Invoke("The Windows wrapper was removed. Extensions and saves were kept.");
+        return entryRestored;
+    }
+
+    /// <summary>True when the file is this wrapper (launcher or an older shim build).</summary>
+    public static bool IsWrapper(string? executable)
+    {
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+        {
+            return false;
+        }
+
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(executable);
+            return string.Equals(info.ProductName, "RWML for Windows", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(info.FileDescription, "RWML for Windows", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private sealed record EntryTarget(string Executable, string Backup, bool BackupCreated);
+
+    /// <summary>
+    /// Replaces every native launcher that exists with this wrapper and keeps the originals as
+    /// <c>.rwml-original</c>. Steam launches <c>Rusted Warfare.exe</c> while the desktop shortcut
+    /// and 64-bit players launch <c>Rusted Warfare - 64.exe</c>; both must be covered so the Swing
+    /// launcher never appears.
+    /// </summary>
+    private static void InstallEntry(Assembly assembly, string directory, List<EntryTarget> written,
+        Action<string>? log)
+    {
+        var targets = new List<string>();
+        foreach (var name in new[] { GameLocator.Executable, GameLocator.MaximumExecutable })
+        {
+            var path = Path.Combine(directory, name);
+            if (File.Exists(path))
+            {
+                targets.Add(path);
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "The game executable was not found: " + Path.Combine(directory, GameLocator.Executable));
+        }
+
+        var bytes = ExtractPayloadExecutable(assembly);
+
+        foreach (var executable in targets)
+        {
+            var backup = executable + ".rwml-original";
+            var created = false;
+            if (!IsWrapper(executable) && !File.Exists(backup))
+            {
+                File.Copy(executable, backup, false);
+                created = true;
+                log?.Invoke("Backed up " + Path.GetFileName(executable) + ".");
+            }
+
+            written.Add(new EntryTarget(executable, backup, created));
+
+            var staged = executable + ".rwml-new";
+            try
+            {
+                File.WriteAllBytes(staged, bytes);
+                if (!IsWrapper(staged))
+                {
+                    throw new InvalidOperationException(
+                        "The embedded Windows launcher is damaged; installation was aborted.");
+                }
+
+                File.Copy(staged, executable, true);
+            }
+            finally
+            {
+                TryDelete(staged);
+            }
+        }
+
+        log?.Invoke("Installed the Windows launcher as the game executable.");
+    }
+
+    private static void RollbackEntry(IReadOnlyList<EntryTarget> written, Action<string>? log)
+    {
+        foreach (var item in written)
+        {
+            try
+            {
+                if (File.Exists(item.Backup))
+                {
+                    File.Copy(item.Backup, item.Executable, true);
+                }
+                else if (item.BackupCreated)
+                {
+                    TryDelete(item.Backup);
+                }
+            }
+            catch (Exception)
+            {
+                log?.Invoke("Could not restore " + Path.GetFileName(item.Executable) + " automatically.");
+            }
+        }
+    }
+
+    private static void RemoveLegacyLauncher(string directory, Action<string>? log)
+    {
+        var legacy = LegacyLauncherDirectory(directory);
+        if (!Directory.Exists(legacy))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(legacy, true);
+            log?.Invoke("Removed the old rwml-win launcher folder.");
+        }
+        catch (Exception)
+        {
+            log?.Invoke("The old rwml-win folder is in use; close the launcher and delete it manually.");
+        }
+    }
+
+    private static byte[] ExtractPayloadExecutable(Assembly assembly)
+    {
+        using var archiveStream = Resource(assembly, LauncherResource)
+            ?? throw new InvalidOperationException(
+                "This setup build has no launcher payload. Rebuild setup after publishing the launcher.");
+        using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read, leaveOpen: true);
+        var entry = archive.Entries.FirstOrDefault(item =>
+                        item.Name.Equals(PayloadExecutableName, StringComparison.OrdinalIgnoreCase))
+                    ?? archive.Entries.FirstOrDefault(item =>
+                        item.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            throw new InvalidOperationException(
+                "The launcher payload does not contain " + PayloadExecutableName + ".");
+        }
+
+        using var input = entry.Open();
+        using var buffer = new MemoryStream();
+        input.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
+    private static Stream? Resource(Assembly assembly, string name) =>
+        assembly.GetManifestResourceStream(name);
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception)
+        {
+            // A leftover staging file is harmless; the next run overwrites it.
+        }
+    }
+}

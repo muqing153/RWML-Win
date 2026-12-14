@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Rwml.Win.Setup</RootNamespace>
+    <AssemblyName>RWML-Setup</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\rwml.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PayloadRoot>$(MSBuildThisFileDirectory)..\..\artifacts\payload\</PayloadRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RWML.Win.Core\RWML.Win.Core.csproj" />
+    <!-- The launcher is packaged by build.ps1 into artifacts\payload first; the installer embeds
+         that archive instead of building or referencing the launcher project. -->
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(PayloadRoot)rwmlpayload.launcher.zip')">
+    <EmbeddedResource Include="$(PayloadRoot)rwmlpayload.launcher.zip"
+                      LogicalName="rwmlpayload.launcher.zip" />
+  </ItemGroup>
+</Project>

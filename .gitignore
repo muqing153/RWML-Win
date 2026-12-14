@@ -1,5 +1,47 @@
+# ── 构建输出 ──
 bin/
 obj/
-/packages/
-riderModule.iml
+artifacts/
+publish/
+*.nupkg
+*.snupkg
+
+# ── Visual Studio / MSBuild ──
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+ipch/
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.VC.opendb
+
+# ── JetBrains Rider ──
+.idea/
+*.sln.iml
 /_ReSharper.Caches/
+*.DotSettings.user
+
+# ── Visual Studio Code ──
+.vscode/
+
+# ── RWML 本地运行数据与日志 ──
+data/
+logs/
+*.log
+
+# ── 本地工具 / 安全目录 ──
+.codeartsdoer/
+.security/
+
+# ── 临时文件 ──
+tmp/
+*.tmp
+*.bak
+*.orig
+*.rej

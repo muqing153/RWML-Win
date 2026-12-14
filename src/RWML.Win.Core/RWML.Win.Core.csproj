@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Rwml.Win.Core</RootNamespace>
+    <AssemblyName>Rwml.Win.Core</AssemblyName>
+    <UseWPF>false</UseWPF>
+    <UseWindowsForms>false</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\en.properties" LogicalName="Rwml.Win.Core.Localization.en.properties" />
+    <EmbeddedResource Include="Localization\zh.properties" LogicalName="Rwml.Win.Core.Localization.zh.properties" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,50 @@
+<UserControl x:Class="Rwml.Win.Launcher.Pages.AboutPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Muted}" Margin="0,6,0,18" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock x:Name="ProductTitle" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="ProductVersion" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="ProductDescription" TextWrapping="Wrap" Margin="0,14,0,0"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="DetailsTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="DetailsText" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="LinksTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="LinksHint" Style="{StaticResource Muted}" Margin="0,4,0,14" />
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button x:Name="RwmlButton" Padding="16,7" Click="RwmlClick" />
+                        <ui:Button x:Name="ReleasesButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="ReleasesClick" />
+                        <ui:Button x:Name="RepositoryButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="RepositoryClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="CreditsTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="CreditsText" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

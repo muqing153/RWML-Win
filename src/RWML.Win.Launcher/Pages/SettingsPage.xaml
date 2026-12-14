@@ -1,0 +1,70 @@
+<UserControl x:Class="Rwml.Win.Launcher.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Muted}" Margin="0,6,0,18" />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock x:Name="LanguageTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="LanguageHint" Style="{StaticResource Muted}" Margin="0,4,0,12" />
+                    <ComboBox x:Name="LanguageBox" Width="260" HorizontalAlignment="Left"
+                              DisplayMemberPath="Label" SelectionChanged="LanguageChanged" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="JavaTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="JavaStatus" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="JavaHint" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <ui:Button x:Name="ProvisionButton" Padding="16,7"
+                                Appearance="Primary" Click="ProvisionClick" />
+                        <ui:Button x:Name="DetectButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="DetectClick" />
+                        <ui:Button x:Name="OpenRuntimeButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="OpenRuntimeClick" />
+                    </StackPanel>
+
+                    <ProgressBar x:Name="JavaProgress" Height="4" Margin="0,14,0,0"
+                                 Minimum="0" Maximum="100" Visibility="Collapsed" />
+                    <TextBlock x:Name="JavaProgressText" Style="{StaticResource Muted}"
+                               Margin="0,8,0,0" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="FolderTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="FolderPath" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="FolderHint" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <ui:Button x:Name="ChangeFolderButton" Padding="16,7" Click="ChangeFolderClick" />
+                        <ui:Button x:Name="OpenDataButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="OpenDataClick" />
+                        <ui:Button x:Name="OpenGameButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="OpenGameClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="WrapperTitle" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="WrapperInfo" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="LogTitle" Style="{StaticResource Muted}" Margin="0,10,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <ui:Button x:Name="OpenLogButton" Padding="16,7" Click="OpenLogClick" />
+                        <ui:Button x:Name="ClearLogButton" Margin="8,0,0,0" Padding="16,7"
+                                Click="ClearLogClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

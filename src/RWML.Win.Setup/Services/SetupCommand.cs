@@ -59,6 +59,19 @@ public static class SetupCommand
             return payload;
         }
 
+        if (options.Payload == PayloadMode.Embedded)
+        {
+            var embedded = GamePayloadSource.FromEmbedded();
+            if (embedded is not null)
+            {
+                log("使用安装包内置的 game-lib.jar（离线安装）。");
+                progress?.Report(new SetupProgress("使用内置引擎", 1, 1));
+                return embedded;
+            }
+
+            log("此安装包未内置 game-lib.jar，改为从 GitHub 下载最新发行版。");
+        }
+
         log("正在联系 GitHub 获取 RWML 发行版...");
         var download = new Progress<PayloadProgress>(value =>
         {
@@ -80,27 +93,37 @@ public static class SetupCommand
             var outcome = SetupService.Install(directory, payload, null, log);
             if (options.InstallJava && JavaRuntime.BundledHome(directory) is null)
             {
-                log("正在安装 Java 25 到游戏目录...");
-                try
+                var systemHome = JavaRuntime.BestSystemHome();
+                if (systemHome is not null)
                 {
-                    var javaProgress = new Progress<JavaProgress>(value =>
-                    {
-                        progress?.Report(new SetupProgress(value.Stage, value.Downloaded, value.Total));
-                        log(value.Stage);
-                    });
-                    var home = JavaRuntime.ProvisionBundledAsync(directory, progress: javaProgress)
-                        .GetAwaiter().GetResult();
-                    log("Java 25 已安装：" + home);
-                    var state = WrapperState.Read(directory)
-                                ?? WrapperState.Create(SetupService.Version, false);
-                    state.WithJavaRuntime(true).Write(directory);
+                    // A system-wide Java 25 already satisfies RWML; do not download a second copy.
+                    log("已检测到系统 Java " + JavaRuntime.VersionOf(systemHome)
+                        + "，直接使用：" + systemHome);
                 }
-                catch (Exception failure)
+                else
                 {
-                    // The launcher and engine are already installed; Java can be added later from
-                    // the WPF launcher or downloaded by the game on its first launch.
-                    log("Java 25 安装失败：" + failure.Message);
-                    log("可稍后在 WPF 启动器的设置页重试，或让游戏首次启动时自动下载。");
+                    log("正在安装 Java 25 到游戏目录...");
+                    try
+                    {
+                        var javaProgress = new Progress<JavaProgress>(value =>
+                        {
+                            progress?.Report(new SetupProgress(value.Stage, value.Downloaded, value.Total));
+                            log(value.Stage);
+                        });
+                        var home = JavaRuntime.ProvisionBundledAsync(directory, progress: javaProgress)
+                            .GetAwaiter().GetResult();
+                        log("Java 25 已安装：" + home);
+                        var state = WrapperState.Read(directory)
+                                    ?? WrapperState.Create(SetupService.Version, false);
+                        state.WithJavaRuntime(true).Write(directory);
+                    }
+                    catch (Exception failure)
+                    {
+                        // The launcher and engine are already installed; Java can be added later from
+                        // the WPF launcher or downloaded by the game on its first launch.
+                        log("Java 25 安装失败：" + failure.Message);
+                        log("可稍后在 WPF 启动器的设置页重试，或让游戏首次启动时自动下载。");
+                    }
                 }
             }
 
@@ -120,7 +143,11 @@ public static class SetupCommand
         parts.Add(status.GameInstalled ? "游戏文件已就绪" : "游戏文件不完整");
 
         parts.Add(status.EntryInstalled ? "启动器已接管游戏入口" : "游戏入口仍是原版");
-        parts.Add(status.JavaInstalled ? "Java 25 已预装" : "Java 25 未预装");
+        parts.Add(status.JavaInstalled
+            ? "Java 25 已预装"
+            : status.SystemJavaHome is { } systemHome
+                ? "使用系统 Java " + JavaRuntime.VersionOf(systemHome)
+                : "未找到 Java 25");
         return string.Join(" · ", parts);
     }
 }

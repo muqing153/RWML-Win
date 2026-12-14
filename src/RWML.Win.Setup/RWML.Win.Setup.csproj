@@ -9,17 +9,61 @@
     <ApplicationIcon>Assets\rwml.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <PayloadRoot>$(MSBuildThisFileDirectory)..\..\artifacts\payload\</PayloadRoot>
+    <LauncherZip>$(PayloadRoot)rwmlpayload.launcher.zip</LauncherZip>
+    <LauncherProject>$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\RWML.Win.Launcher.csproj</LauncherProject>
+    <LauncherPublishDir>$(PayloadRoot)launcher</LauncherPublishDir>
+    <LauncherPayloadExisted>false</LauncherPayloadExisted>
+    <LauncherPayloadExisted Condition="Exists('$(LauncherZip)')">true</LauncherPayloadExisted>
+    <DotnetExe Condition="'$(DotnetExe)' == '' and '$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</DotnetExe>
+    <DotnetExe Condition="'$(DotnetExe)' == ''">dotnet</DotnetExe>
   </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
+
+  <!-- Slim offline build: pass -p:GameLibPath=<game-lib.jar> to embed the RWML engine so the
+       installer does not need to download it. Without it the installer falls back to GitHub. -->
+  <ItemGroup Condition="'$(GameLibPath)' != ''">
+    <EmbeddedResource Include="$(GameLibPath)" LogicalName="game-lib.jar" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\RWML.Win.Core\RWML.Win.Core.csproj" />
-    <!-- The launcher is packaged by build.ps1 into artifacts\payload first; the installer embeds
-         that archive instead of building or referencing the launcher project. -->
+    <!-- The installer embeds the single-file launcher as rwmlpayload.launcher.zip. The archive
+         may be supplied ahead of time; when it is absent or stale the target below publishes and
+         packs it automatically, so a plain `dotnet build` still yields a working installer
+         instead of an exe that only complains about a missing payload. -->
   </ItemGroup>
-  <ItemGroup Condition="Exists('$(PayloadRoot)rwmlpayload.launcher.zip')">
-    <EmbeddedResource Include="$(PayloadRoot)rwmlpayload.launcher.zip"
-                      LogicalName="rwmlpayload.launcher.zip" />
+
+  <!-- Track launcher sources so a changed launcher invalidates the cached payload. -->
+  <ItemGroup>
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.cs" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.xaml" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\*.csproj" />
+    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\bin\**" />
+    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\obj\**" />
   </ItemGroup>
+
+  <!-- The archive is embedded unconditionally; PackLauncherPayload guarantees it exists before
+       resources are compiled. It may be pre-populated, otherwise it is produced here. -->
+  <ItemGroup Condition="'$(SkipLauncherPayload)' != 'true' or Exists('$(LauncherZip)')">
+    <EmbeddedResource Include="$(LauncherZip)" LogicalName="rwmlpayload.launcher.zip" />
+  </ItemGroup>
+
+  <!-- Publishes the launcher as a single file and packs it. Runs only when the archive is
+       missing or older than the launcher sources, so incremental builds stay fast. -->
+  <Target Name="PackLauncherPayload"
+          BeforeTargets="PrepareForBuild"
+          Inputs="@(LauncherSource)"
+          Outputs="$(LauncherZip)"
+          Condition="'$(SkipLauncherPayload)' != 'true'">
+    <MakeDir Directories="$(PayloadRoot)" />
+    <Exec Command="&quot;$(DotnetExe)&quot; publish &quot;$(LauncherProject)&quot; -c $(Configuration) -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o &quot;$(LauncherPublishDir)&quot; --nologo"
+          WorkingDirectory="$(MSBuildThisFileDirectory)" />
+    <Delete Files="$(LauncherZip)" />
+    <ZipDirectory SourceDirectory="$(LauncherPublishDir)"
+                  DestinationFile="$(LauncherZip)"
+                  Overwrite="true" />
+  </Target>
 </Project>

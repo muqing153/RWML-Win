@@ -472,5 +472,5 @@ public partial class LaunchPage : UserControl
     }
 
     private void ShowError(string message) =>
-        MessageDialog.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
 }

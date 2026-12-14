@@ -55,7 +55,10 @@
                 <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock x:Name="PayloadTitle" Style="{StaticResource SectionTitle}" />
-                        <TextBlock x:Name="PayloadHint" Style="{StaticResource Muted}" Margin="0,4,0,12" />
+
+                        <RadioButton x:Name="EmbeddedRadio" GroupName="Payload" Margin="0,0,0,4"
+                                     Checked="PayloadChanged" />
+                        <TextBlock x:Name="EmbeddedHint" Style="{StaticResource Muted}" Margin="26,0,0,10" />
 
                         <RadioButton x:Name="DownloadRadio" GroupName="Payload" Margin="0,0,0,6"
                                      Checked="PayloadChanged" />

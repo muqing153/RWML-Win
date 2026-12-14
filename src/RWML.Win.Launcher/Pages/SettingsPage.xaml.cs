@@ -92,7 +92,8 @@ public partial class SettingsPage : UserControl
         }
 
         OpenRuntimeButton.IsEnabled = bundled is not null;
-        ProvisionButton.IsEnabled = !_busy && bundled is null;
+        // Provision only when no usable runtime (bundled, system or cached) exists at all.
+        ProvisionButton.IsEnabled = !_busy && current is null;
         if (_busy)
         {
             ProvisionButton.IsEnabled = false;
@@ -143,7 +144,7 @@ public partial class SettingsPage : UserControl
             return;
         }
 
-        if (!MessageDialog.Confirm(_window,
+        if (!await FluentDialogs.ConfirmAsync(_window,
                 _text.T("Install Java 25", "安装 Java 25"),
                 _text.T("Java 25 will be downloaded from Adoptium and installed under the game folder. Continue?",
                     "将从 Adoptium 下载 Java 25 并安装到游戏目录，是否继续？"),
@@ -315,7 +316,7 @@ public partial class SettingsPage : UserControl
     }
 
     private void ShowError(string message) =>
-        MessageDialog.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
 
     private sealed record LanguageChoice(string Tag, string Label);
 }

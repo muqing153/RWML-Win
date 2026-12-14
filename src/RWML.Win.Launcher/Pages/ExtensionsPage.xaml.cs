@@ -305,7 +305,7 @@ public partial class ExtensionsPage : UserControl
         }
     }
 
-    private void RemoveClick(object sender, RoutedEventArgs e)
+    private async void RemoveClick(object sender, RoutedEventArgs e)
     {
         if (_busy || sender is not Button { Tag: ExtensionItem item }
             || string.IsNullOrEmpty(item.Entry.Source))
@@ -313,7 +313,7 @@ public partial class ExtensionsPage : UserControl
             return;
         }
 
-        if (!MessageDialog.Confirm(_window, _text.M("extensions.remove"),
+        if (!await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.remove"),
                 _text.F("extensions.removeConfirm", item.Name),
                 _text.M("common.yes"), _text.M("common.no"), danger: true))
         {
@@ -427,7 +427,7 @@ public partial class ExtensionsPage : UserControl
                                + string.Join("; ", report.Failed.Values);
                 }
 
-                MessageDialog.ShowInfo(_window, _text.M("extensions.packTitle"), summary,
+                FluentDialogs.ShowInfo(_window, _text.M("extensions.packTitle"), summary,
                     _text.M("common.close"));
             }
             else
@@ -440,8 +440,7 @@ public partial class ExtensionsPage : UserControl
 
                 _session.Log("Imported " + entry.Id + " " + entry.Version + " from "
                              + Path.GetFileName(path));
-                MessageDialog.ShowInfo(_window, _text.M("extensions.import"),
-                    _text.M("extensions.imported"), _text.M("common.close"));
+
             }
 
             RefreshInstalled();
@@ -451,7 +450,7 @@ public partial class ExtensionsPage : UserControl
             or UnauthorizedAccessException or ExtensionException)
         {
             if (!replace && LooksLikeConflict(failure.Message)
-                && MessageDialog.Confirm(_window, _text.M("extensions.replace"),
+                && await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.replace"),
                     _text.M("extensions.replaceConfirm"), _text.M("common.yes"),
                     _text.M("common.no")))
             {
@@ -618,7 +617,7 @@ public partial class ExtensionsPage : UserControl
         }
 
         if (item.IsPreview
-            && !MessageDialog.Confirm(_window, _text.M("extensions.previewWarningTitle"),
+            && !await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.previewWarningTitle"),
                 _text.F("extensions.previewWarning", item.Name, item.Version),
                 _text.M("extensions.confirmPreview"), _text.M("common.cancel")))
         {
@@ -787,7 +786,7 @@ public partial class ExtensionsPage : UserControl
         value is not null && value.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     private void ShowError(string message) =>
-        MessageDialog.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
 
     private sealed record InstalledSnapshot(
         IReadOnlyList<ExtensionEntry> Entries,

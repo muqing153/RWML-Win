@@ -103,7 +103,7 @@ public partial class App : Application
         var close = _session?.Text.M("common.close") ?? "关闭";
         try
         {
-            MessageDialog.ShowInfo(owner, "RWML", message, close);
+            FluentDialogs.ShowInfo(owner, "RWML", message, close);
         }
         catch (Exception)
         {

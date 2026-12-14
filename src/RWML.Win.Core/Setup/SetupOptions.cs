@@ -14,6 +14,7 @@ public enum SetupMode
 /// <summary>Where <c>game-lib.jar</c> comes from.</summary>
 public enum PayloadMode
 {
+    Embedded,
     Download,
     Local,
 }
@@ -39,6 +40,7 @@ public sealed record SetupOptions(
         + "  --restore           恢复原版 game-lib.jar 与可执行文件\n"
         + "  --jar <路径>        使用本地的 game-lib.jar\n"
         + "  --download          从 GitHub 下载最新 game-lib.jar\n"
+        + "  --embedded          使用安装包内置的 game-lib.jar\n"
         + "  --tag <标签>        下载指定 GitHub 发行版\n"
         + "  --java              可选：预先安装 Java 25 到游戏目录\n"
         + "无参数时打开安装界面。";
@@ -46,7 +48,7 @@ public sealed record SetupOptions(
     public static SetupOptions Parse(IReadOnlyList<string> args)
     {
         var mode = args.Count == 0 ? SetupMode.Ui : SetupMode.Help;
-        var payload = PayloadMode.Download;
+        var payload = PayloadMode.Embedded;
         string? directory = null;
         string? jar = null;
         string? tag = null;
@@ -77,6 +79,9 @@ public sealed record SetupOptions(
                     break;
                 case "--download":
                     payload = PayloadMode.Download;
+                    break;
+                case "--embedded":
+                    payload = PayloadMode.Embedded;
                     break;
                 case "--java":
                     java = true;

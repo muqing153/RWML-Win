@@ -87,7 +87,7 @@ public partial class AboutPage : UserControl
         }
         catch (Exception failure)
         {
-            MessageDialog.ShowInfo(_window, _text.M("common.error"), failure.Message,
+            FluentDialogs.ShowInfo(_window, _text.M("common.error"), failure.Message,
                 _text.M("common.close"));
         }
     }

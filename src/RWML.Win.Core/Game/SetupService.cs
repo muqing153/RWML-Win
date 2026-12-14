@@ -10,7 +10,8 @@ public sealed record SetupStatus(
     string? InstalledVersion,
     bool GameInstalled,
     bool EntryInstalled,
-    bool JavaInstalled)
+    bool JavaInstalled,
+    string? SystemJavaHome = null)
 {
     public bool Installed => GameInstalled && EntryInstalled;
 }
@@ -74,7 +75,8 @@ public static class SetupService
             GameLocator.IsGameDirectory(gameDirectory) && GameInstaller.IsRwmlJar(
                 Path.Combine(gameDirectory, GameLocator.JarName)),
             HasEntry(gameDirectory),
-            JavaRuntime.BundledHome(gameDirectory) is not null);
+            JavaRuntime.BundledHome(gameDirectory) is not null,
+            JavaRuntime.BestSystemHome());
     }
 
     /// <summary>

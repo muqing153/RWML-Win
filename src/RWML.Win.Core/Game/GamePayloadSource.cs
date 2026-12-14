@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 
@@ -102,6 +103,44 @@ public static class GamePayloadSource
         GameInstaller.ValidatePayload(full);
         return new GamePayload(full, GameInstaller.Version, GameInstaller.Sha256(full));
     }
+
+    /// <summary>Logical name of the engine jar embedded in the installer (see the Setup project).</summary>
+    public const string EmbeddedResourceName = "game-lib.jar";
+
+    /// <summary>True when this build carries <c>game-lib.jar</c> as an embedded resource.</summary>
+    public static bool HasEmbedded(Assembly? assembly = null) =>
+        Resource(assembly ?? EntryAssembly(), EmbeddedResourceName) is not null;
+
+    /// <summary>
+    /// Materialises the embedded engine jar to a temporary file and verifies it. This lets the
+    /// slim installer work offline without a GitHub download.
+    /// </summary>
+    public static GamePayload? FromEmbedded(Assembly? assembly = null)
+    {
+        using var stream = Resource(assembly ?? EntryAssembly(), EmbeddedResourceName);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(),
+            "rwml-embedded-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, JarAsset);
+        using (var output = File.Create(path))
+        {
+            stream.CopyTo(output);
+        }
+
+        GameInstaller.ValidatePayload(path);
+        return new GamePayload(path, GameInstaller.Version, GameInstaller.Sha256(path));
+    }
+
+    private static Assembly EntryAssembly() =>
+        Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+
+    private static Stream? Resource(Assembly assembly, string name) =>
+        assembly.GetManifestResourceStream(name);
 
     public static string ParseSums(string text, string name)
     {

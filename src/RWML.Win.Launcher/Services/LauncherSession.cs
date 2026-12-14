@@ -218,8 +218,10 @@ public sealed class LauncherSession : IDisposable
             var message = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
                 ? "该目录中缺少 game-lib.jar 或 Rusted Warfare.exe，请重新选择。"
                 : "This folder does not contain game-lib.jar and Rusted Warfare.exe. Choose the game folder again.";
-            var close = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "关闭" : "Close";
-            MessageDialog.ShowInfo(null, "RWML", message, close);
+            // Early bootstrap, before any window exists: show a plain message box synchronously
+            // so the folder-selection loop can wait for the user.
+            System.Windows.MessageBox.Show(message, "RWML",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
     }
 

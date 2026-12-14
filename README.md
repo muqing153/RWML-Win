@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="src/RWML.Win.Launcher/Assets/rwml.ico" width="80" alt="RWML" />
+<img src="RWML.Win.Launcher/Assets/rwml.ico" width="80" alt="RWML" />
 
 # RWML for Windows
 
@@ -38,26 +38,25 @@ RWML（Rusted Warfare Mod Loader）本体是一个替换 `game-lib.jar` 的游�
 
 | 项目 | 输出 | 说明 |
 | --- | --- | --- |
-| `src/RWML.Win.Core` | `Rwml.Win.Core.dll` | 核心逻辑：游戏定位、安装与恢复、扩展加载与依赖解析、版本约束、仓库客户端、Java 运行时供给、启动计划 |
-| `src/RWML.Win.Launcher` | `RWML.Launcher.exe` | WPF 启动器，基于 WPF-UI（Fluent 风格），含启动、扩展、仓库、设置、关于五个页面；安装后取代游戏可执行文件，成为 Steam 与桌面快捷方式的入口 |
-| `src/RWML.Win.Setup` | `RWML-Setup.exe` | 安装程序，提供图形界面与命令行两种模式，发布版内置启动器载荷 |
+| `RWML.Win.Core` | `Rwml.Win.Core.dll` | 核心逻辑：游戏定位、安装与恢复、扩展加载与依赖解析、版本约束、仓库客户端、Java 运行时供给、启动计划 |
+| `RWML.Win.Launcher` | `RWML.Launcher.exe` | WPF 启动器，基于 WPF-UI（Fluent 风格），含启动、扩展、仓库、设置、关于五个页面；安装后取代游戏可执行文件，成为 Steam 与桌面快捷方式的入口 |
+| `RWML.Win.Setup` | `RWML-Setup.exe` | 安装程序，提供图形界面与命令行两种模式，发布版内置启动器载荷 |
 
 ## 目录结构
 
 ```text
 RWML-Win/
 ├─ Directory.Build.props          公共编译属性与版本号
-└─ src/
-   ├─ RWML.Win.Core/
-   │  ├─ Config/                  启动器配置、JVM 参数
-   │  ├─ Extensions/              扩展发现、依赖解析、扩展包导入、状态存储
-   │  ├─ Game/                    游戏定位、安装/恢复、payload 校验、Java 运行时
-   │  ├─ Launch/                  启动计划、游戏会话与进程监控
-   │  ├─ Localization/            中英文文案（.properties）
-   │  ├─ Repository/              扩展仓库索引、下载与校验
-   │  └─ Versions/                版本号与版本约束
-   ├─ RWML.Win.Launcher/          Fluent 启动器（Pages/、Dialogs/、Assets/）
-   └─ RWML.Win.Setup/             安装器（窗口、命令行、确认对话框）
+├─ RWML.Win.Core/
+│  ├─ Config/                     启动器配置、JVM 参数
+│  ├─ Extensions/                 扩展发现、依赖解析、扩展包导入、状态存储
+│  ├─ Game/                       游戏定位、安装/恢复、payload 校验、Java 运行时
+│  ├─ Launch/                     启动计划、游戏会话与进程监控
+│  ├─ Localization/               中英文文案（.properties）
+│  ├─ Repository/                 扩展仓库索引、下载与校验
+│  └─ Versions/                   版本号与版本约束
+├─ RWML.Win.Launcher/             Fluent 启动器（Pages/、Dialogs/、Assets/）
+└─ RWML.Win.Setup/                安装器（窗口、命令行、确认对话框）
 ```
 
 ## 安装
@@ -86,9 +85,9 @@ RWML-Setup.exe [--install|--repair|--restore] [--dir <游戏目录>]
 需要 .NET 10 SDK 和 Windows 环境：
 
 ```bash
-dotnet build src/RWML.Win.Core/RWML.Win.Core.csproj
-dotnet build src/RWML.Win.Launcher/RWML.Win.Launcher.csproj
-dotnet build src/RWML.Win.Setup/RWML.Win.Setup.csproj
+dotnet build RWML.Win.Core/RWML.Win.Core.csproj
+dotnet build RWML.Win.Launcher/RWML.Win.Launcher.csproj
+dotnet build RWML.Win.Setup/RWML.Win.Setup.csproj
 ```
 
 Setup 项目在编译前会自动把启动器发布为单文件并打包成 `artifacts/payload/rwmlpayload.launcher.zip` 嵌入自身，因此单独 `dotnet build` 也能得到可用的安装程序（首次构建会多花一点时间，之后命中缓存会跳过）。启动器源码变更后会自动重新打包。
@@ -96,7 +95,7 @@ Setup 项目在编译前会自动把启动器发布为单文件并打包成 `art
 要让安装程序**内置 RWML 引擎、离线安装**，构建时传入 `-GameLibPath` 指向一个 `game-lib.jar`：
 
 ```bash
-dotnet publish src/RWML.Win.Setup/RWML.Win.Setup.csproj -c Release -r win-x64 --self-contained false \
+dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -c Release -r win-x64 --self-contained false \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:GameLibPath=D:\build\game-lib.jar -o artifacts/RWML-Setup
 ```

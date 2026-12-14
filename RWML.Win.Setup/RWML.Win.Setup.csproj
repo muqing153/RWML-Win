@@ -8,7 +8,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\rwml.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <PayloadRoot>$(MSBuildThisFileDirectory)..\..\artifacts\payload\</PayloadRoot>
+    <PayloadRoot>$(MSBuildThisFileDirectory)..\artifacts\payload\</PayloadRoot>
     <LauncherZip>$(PayloadRoot)rwmlpayload.launcher.zip</LauncherZip>
     <LauncherProject>$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\RWML.Win.Launcher.csproj</LauncherProject>
     <LauncherPublishDir>$(PayloadRoot)launcher</LauncherPublishDir>

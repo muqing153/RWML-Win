@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Rwml.Win.Core;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Core.Setup;
 using Rwml.Win.Setup.Dialogs;
@@ -150,6 +151,7 @@ public partial class SetupWindow : FluentWindow
         {
             var status = SetupService.Inspect(folder);
             StatusText.Text = SetupCommand.Describe(status)
+                              + " · 启动器 " + AppInfo.SoftwareVersion
                               + (string.IsNullOrEmpty(status.InstalledVersion)
                                   ? string.Empty
                                   : " · 引擎 " + status.InstalledVersion);

@@ -74,7 +74,7 @@ public static class GamePayloadSource
             {
                 GameInstaller.ValidatePayload(target);
                 progress?.Report(new PayloadProgress("Using the downloaded payload"));
-                return new GamePayload(target, release.Version, expected);
+                return new GamePayload(target, JarVersionOfOrRelease(target, release.Version), expected);
             }
 
             TryDelete(target);
@@ -88,7 +88,7 @@ public static class GamePayloadSource
             GameInstaller.ValidatePayload(temporary);
             File.Move(temporary, target, overwrite: true);
             progress?.Report(new PayloadProgress("Payload verified"));
-            return new GamePayload(target, release.Version, expected);
+            return new GamePayload(target, JarVersionOfOrRelease(target, release.Version), expected);
         }
         finally
         {
@@ -101,7 +101,7 @@ public static class GamePayloadSource
     {
         var full = Path.GetFullPath(jarPath);
         GameInstaller.ValidatePayload(full);
-        return new GamePayload(full, GameInstaller.Version, GameInstaller.Sha256(full));
+        return new GamePayload(full, JarVersion.Read(full), GameInstaller.Sha256(full));
     }
 
     /// <summary>Logical name of the engine jar embedded in the installer (see the Setup project).</summary>
@@ -133,7 +133,7 @@ public static class GamePayloadSource
         }
 
         GameInstaller.ValidatePayload(path);
-        return new GamePayload(path, GameInstaller.Version, GameInstaller.Sha256(path));
+        return new GamePayload(path, JarVersion.Read(path), GameInstaller.Sha256(path));
     }
 
     private static Assembly EntryAssembly() =>
@@ -362,6 +362,13 @@ public static class GamePayloadSource
             ? value.GetString()
             : null;
 
+    /// <summary>Prefers the version read from the downloaded jar over the release tag.</summary>
+    private static string JarVersionOfOrRelease(string jarPath, string releaseVersion)
+    {
+        var detected = JarVersion.Read(jarPath);
+        return detected.Length > 0 ? detected : releaseVersion;
+    }
+
     private static HttpClient CreateClient()
     {
         var client = new HttpClient(new SocketsHttpHandler
@@ -374,7 +381,7 @@ public static class GamePayloadSource
             Timeout = TimeSpan.FromMinutes(30),
         };
         client.DefaultRequestHeaders.UserAgent.Add(
-            new ProductInfoHeaderValue("RWML-Win-Setup", "1.0.5"));
+            new ProductInfoHeaderValue("RWML-Win-Setup", AppInfo.SoftwareVersion));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
         return client;
     }

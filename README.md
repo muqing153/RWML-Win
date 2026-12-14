@@ -36,6 +36,7 @@ RWML-Win 是 [RWPP-Team/RWML](https://github.com/RWPP-Team/RWML) 在 Windows 上
 - **Java 运行时**：优先使用游戏目录下的运行时或系统已装 JDK；缺失时从清华镜像或 Adoptium 下载 Java 25。
 - **备份与恢复**：安装过程保留原版文件，随时可以还原成未安装 RWML 的状态。
 - **Steam 会话模式**：由 Steam 拉起时同样先打开启动器窗口，点“启动游戏”后窗口隐藏，进程在后台保持会话，Steam 的计时和游戏内覆盖层都不受影响。
+- **可跳过启动界面**：启动参数加 `--rwml-no-launcher` 时不显示启动器窗口，直接进入游戏，进程仍常驻到游戏退出。
 - **中英双语界面**：跟随设置切换，扩展信息与游戏状态实时刷新。
 - **运行中可更新**：启动器窗口开着时也能重新安装或修复，安装后重启启动器即可使用新版本。
 
@@ -57,6 +58,7 @@ RWML-Win 是 [RWPP-Team/RWML](https://github.com/RWPP-Team/RWML) 在 Windows 上
 
 - **从 Steam 启动**：Steam 拉起的是启动器垫片，会先打开 RWML 启动器；点“启动游戏”后窗口隐藏，进程保持到游戏退出，Steam 的计时与覆盖层正常。
 - **直接双击图标**：会先打开启动器窗口，点“启动游戏”后窗口关闭，游戏继续运行。
+- **跳过启动器界面**：在 Steam 的“启动选项”里加上 `--rwml-no-launcher`，启动器不再显示窗口，直接启动游戏；该模式下错误只写入 `data/rwml-win.log`，不弹窗。进程仍会保持到游戏退出，Steam 计时与覆盖层不受影响。
 
 首次启动若缺少 Java 25，启动器会提示并自动下载；窗口保持打开即可。
 
@@ -92,6 +94,14 @@ RWML-Setup.exe [--install|--repair|--restore] [--dir <游戏目录>]
 ```
 
 不带参数时打开安装界面。安装包内置引擎时会优先离线使用；未内置或显式 `--download` 时从 GitHub 下载，并对照 `SHA256SUMS.txt` 校验，校验不通过的归档不会被写入。
+
+启动器（游戏入口 `RWML.Launcher.exe`）另外识别一个参数：
+
+```text
+--rwml-no-launcher   跳过启动器界面，直接启动游戏（也可写在 Steam 的启动选项里）
+```
+
+传入后启动器不显示窗口，错误只记录到 `data/rwml-win.log`；进程会保持到游戏退出，Steam 计时与覆盖层照常。
 
 ## RWML 引擎（game-lib.jar）
 

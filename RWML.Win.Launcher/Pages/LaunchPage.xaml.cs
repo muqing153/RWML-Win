@@ -113,7 +113,7 @@ public partial class LaunchPage : UserControl
 
         var engine = string.IsNullOrEmpty(_session.InstalledVersion)
             ? (GameInstaller.IsRwmlJar(_session.GameJar)
-                ? GameInstaller.Version
+                ? JarVersion.ReadOrUnknown(_session.GameJar)
                 : _text.T("original files", "原版文件"))
             : _session.InstalledVersion;
         GameMeta.Text = _text.T("RWML engine " + engine + " · Windows launcher " + _session.WrapperVersion,

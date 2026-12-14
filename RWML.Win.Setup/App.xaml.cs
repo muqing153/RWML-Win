@@ -90,7 +90,7 @@ public partial class App : Application
                         ? "unchanged"
                         : "installed");
                     Console.WriteLine("RWML for Windows " + outcome.LauncherVersion
-                                      + " → " + directory);
+                                      + " (engine " + outcome.Engine.Version + ") → " + directory);
                     return 0;
                 }
 

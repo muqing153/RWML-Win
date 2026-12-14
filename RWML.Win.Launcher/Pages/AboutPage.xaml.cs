@@ -32,7 +32,7 @@ public partial class AboutPage : UserControl
         PageTitle.Text = _text.T("About", "关于");
         PageSubtitle.Text = _text.T("A native Windows host for RWML.", "RWML 的原生 Windows 宿主。");
         ProductTitle.Text = _text.T("RWML for Windows", "RWML for Windows");
-        ProductVersion.Text = _text.T("Launcher version ", "启动器版本 ") + _session.WrapperVersion;
+        ProductVersion.Text = _text.T("Software version ", "软件版本 ") + _session.WrapperVersion;
         ProductDescription.Text = _text.T(
             "This launcher replaces RWML's Swing window with a WinUI-style WPF interface. "
             + "It is installed as the game executable, so Steam starts it directly and it keeps "
@@ -47,13 +47,13 @@ public partial class AboutPage : UserControl
             : _session.InstalledVersion;
         DetailsText.Text = _text.T(
             "Game folder: " + _session.GameDirectory + "\n"
-            + "Engine: " + engine + "\n"
+            + "Engine (game-lib.jar): " + engine + "\n"
             + "Game entry: " + (_session.IsEntryInstalled()
                 ? _text.T("launcher installed", "已由启动器接管")
                 : _text.T("original executable", "仍是原版可执行文件")) + "\n"
             + "Java: " + (_session.FindJavaHome() ?? _text.T("not found yet", "尚未找到")),
             "游戏目录：" + _session.GameDirectory + "\n"
-            + "引擎：" + engine + "\n"
+            + "引擎（game-lib.jar）：" + engine + "\n"
             + "游戏入口：" + (_session.IsEntryInstalled() ? "已由启动器接管" : "仍是原版可执行文件") + "\n"
             + "Java：" + (_session.FindJavaHome() ?? "尚未找到"));
 

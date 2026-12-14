@@ -54,7 +54,8 @@ public static class SetupCommand
 
             log("正在校验本地 game-lib.jar...");
             var payload = GamePayloadSource.UseLocal(options.Jar);
-            log("本地 game-lib.jar 已通过校验（RWML " + payload.Version + "）。");
+            var payloadVersion = string.IsNullOrEmpty(payload.Version) ? "未知版本" : payload.Version;
+            log("本地 game-lib.jar 已通过校验（RWML " + payloadVersion + "）。");
             progress?.Report(new SetupProgress("本地载荷已通过校验", 1, 1));
             return payload;
         }

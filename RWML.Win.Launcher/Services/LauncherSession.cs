@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using Rwml.Win.Core;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Extensions;
 using Rwml.Win.Core.Game;
@@ -19,22 +20,37 @@ public sealed class LauncherSession : IDisposable
     private readonly object _logGate = new();
 
     private LauncherSession(string gameDirectory, string? explicitDirectory,
-        bool sessionMode, bool managerMode, IReadOnlyList<string> forwarded)
+        bool sessionMode, bool managerMode, bool noLauncherMode,
+        IReadOnlyList<string> forwarded)
     {
         GameDirectory = gameDirectory;
         DataDirectory = Path.Combine(gameDirectory, "data");
         ExtensionDirectory = Path.Combine(gameDirectory, "extensions");
         SessionMode = sessionMode;
         ManagerMode = managerMode;
+        NoLauncherMode = noLauncherMode;
         ForwardedArguments = forwarded;
 
         Directory.CreateDirectory(DataDirectory);
         Messages = new Messages(DataDirectory);
         Text = new UiText(Messages);
+
+        // The engine version is read straight from the installed jar, while the launcher's own
+        // software version is defined by the build (AppInfo.SoftwareVersion). Keeping them separate
+        // means a swapped engine jar is always reported with its real version.
+        var engineVersion = JarVersion.Read(Path.Combine(gameDirectory, GameLocator.JarName));
+        RwmlVersion.UseEngineVersion(engineVersion);
+
         Library = new ExtensionLibrary(ExtensionDirectory, DataDirectory);
         Repository = RepositoryClient.Open(Library, DataDirectory);
-        WrapperVersion = WrapperState.Read(gameDirectory)?.Version ?? GameInstaller.Version;
-        InstalledVersion = InstallState.Read(gameDirectory)?.Version ?? string.Empty;
+        WrapperVersion = AppInfo.SoftwareVersion;
+        // Only trust a recorded version when the current jar really is the RWML engine, so a
+        // leftover install record after a restore never reports a phantom engine version.
+        InstalledVersion = engineVersion.Length > 0
+            ? engineVersion
+            : (GameInstaller.IsRwmlJar(Path.Combine(gameDirectory, GameLocator.JarName))
+                ? InstallState.Read(gameDirectory)?.Version ?? string.Empty
+                : string.Empty);
         LogPath = Path.Combine(DataDirectory, "rwml-win.log");
 
         if (!string.IsNullOrWhiteSpace(explicitDirectory)
@@ -66,6 +82,12 @@ public sealed class LauncherSession : IDisposable
 
     public bool ManagerMode { get; }
 
+    /// <summary>
+    /// True when <c>--rwml-no-launcher</c> was supplied: skip the WPF window and start the game
+    /// directly. The Steam session is still kept by staying alive until the game exits.
+    /// </summary>
+    public bool NoLauncherMode { get; }
+
     public IReadOnlyList<string> ForwardedArguments { get; }
 
     public Messages Messages { get; }
@@ -93,6 +115,9 @@ public sealed class LauncherSession : IDisposable
         var explicitDirectory = Option(arguments, "--game-dir");
         var managerMode = arguments.Any(argument =>
             argument.Equals(LaunchService.ManagerFlag, StringComparison.OrdinalIgnoreCase));
+        // Supplying --rwml-no-launcher skips the WPF window and starts the game headlessly.
+        var noLauncherMode = arguments.Any(argument =>
+            argument.Equals(LaunchService.NoLauncher, StringComparison.OrdinalIgnoreCase));
 
         var executable = Environment.ProcessPath
             ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
@@ -100,7 +125,7 @@ public sealed class LauncherSession : IDisposable
         var forwarded = LaunchService.ForwardedArguments(arguments);
         var sessionMode = SteamLaunched(arguments) && !managerMode;
         return new LauncherSession(gameDirectory, explicitDirectory, sessionMode,
-            managerMode, forwarded);
+            managerMode, noLauncherMode, forwarded);
     }
 
     /// <summary>

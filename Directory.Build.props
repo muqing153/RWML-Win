@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>1.0.5</Version>
+    <Version>1.0.0</Version>
     <Company>RWPP Team</Company>
     <Product>RWML for Windows</Product>
     <Copyright>Copyright (c) 2026 RWPP-Team</Copyright>

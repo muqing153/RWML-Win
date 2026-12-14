@@ -104,15 +104,15 @@ public partial class SettingsPage : UserControl
     {
         var entry = _session.IsEntryInstalled();
         WrapperInfo.Text = _text.T(
-            "Windows launcher " + _session.WrapperVersion
-            + " · engine " + (string.IsNullOrEmpty(_session.InstalledVersion)
+            "Software " + _session.WrapperVersion
+            + " · engine (game-lib.jar) " + (string.IsNullOrEmpty(_session.InstalledVersion)
                 ? _text.T("not installed", "未安装")
                 : _session.InstalledVersion)
             + " · " + (entry
                 ? _text.T("game entry installed", "已接管游戏入口")
                 : _text.T("not installed as game entry", "未接管游戏入口")),
-            "Windows 启动器 " + _session.WrapperVersion
-            + " · 引擎 " + (string.IsNullOrEmpty(_session.InstalledVersion)
+            "软件版本 " + _session.WrapperVersion
+            + " · 引擎（game-lib.jar） " + (string.IsNullOrEmpty(_session.InstalledVersion)
                 ? "未安装"
                 : _session.InstalledVersion)
             + " · " + (entry ? "已接管游戏入口" : "未接管游戏入口"));

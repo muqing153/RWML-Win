@@ -45,7 +45,7 @@ public static class SetupService
     /// <summary>Launcher folder used by older wrapper builds; removed on install and restore.</summary>
     public const string LegacyLauncherDirectoryName = "rwml-win";
 
-    public static string Version => GameInstaller.Version;
+    public static string Version => AppInfo.SoftwareVersion;
 
     public static string EntryBackupPath(string gameDirectory) =>
         Path.Combine(gameDirectory, EntryBackupName);
@@ -106,7 +106,7 @@ public static class SetupService
         {
             InstallEntry(payloadAssembly, directory, written, log);
 
-            var engine = GameInstaller.Install(directory, payload.Path, null, log);
+            var engine = GameInstaller.Install(directory, payload, null, log);
             RemoveLegacyLauncher(directory, log);
             WrapperState.Create(Version, JavaRuntime.BundledHome(directory) is not null)
                 .Write(directory);

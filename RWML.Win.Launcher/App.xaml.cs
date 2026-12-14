@@ -23,6 +23,16 @@ public partial class App : Application
         {
             _session = LauncherSession.Create(e.Args);
 
+            if (_session.NoLauncherMode)
+            {
+                // --rwml-no-launcher: start the game without the WPF window. Explicit shutdown mode
+                // keeps this window-less process alive until the game exits, preserving the Steam
+                // session exactly like the windowed flow does.
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                _ = RunHeadlessAsync();
+                return;
+            }
+
             // Steam starts the wrapper as the game executable. Always show the launcher page
             // first so the user reviews extensions and starts the game explicitly; after staging
             // completes the window hides and this process stays alive for the Steam session.
@@ -41,6 +51,22 @@ public partial class App : Application
             _session = null;
             Shutdown(2);
         }
+    }
+
+    private async Task RunHeadlessAsync()
+    {
+        int exitCode;
+        try
+        {
+            exitCode = await HeadlessLaunch.RunAsync(_session!);
+        }
+        catch (Exception failure)
+        {
+            Report(failure);
+            exitCode = 2;
+        }
+
+        Shutdown(exitCode);
     }
 
     protected override void OnExit(ExitEventArgs e)

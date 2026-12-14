@@ -47,17 +47,7 @@ public static class GameInstaller
         "Rusted Warfare - 64.exe.rwml-original",
     };
 
-    /// <summary>RWML version written to <c>rwml-install.json</c>.</summary>
-    public static string Version
-    {
-        get
-        {
-            var version = typeof(GameInstaller).Assembly.GetName().Version;
-            return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
-        }
-    }
-
-    public static InstallOutcome Install(string directory, string payloadPath,
+    public static InstallOutcome Install(string directory, GamePayload payload,
         string? runtimeArchivePath, Action<string>? log)
     {
         if (!Environment.Is64BitOperatingSystem)
@@ -65,11 +55,13 @@ public static class GameInstaller
             throw new InvalidOperationException("RWML requires 64-bit Windows.");
         }
 
-        GameLocator.VerifyInstallation(directory);
+        GameLocator.        VerifyInstallation(directory);
         EnsureGameStopped(directory);
-        ValidatePayload(payloadPath);
+        ValidatePayload(payload.Path);
 
-        var payloadHash = Sha256(payloadPath);
+        // The engine version is the version carried by the jar being installed, not this launcher's.
+        var engineVersion = EngineVersionOf(payload);
+        var payloadHash = Sha256(payload.Path);
         var bundledRuntime = false;
         if (runtimeArchivePath is not null)
         {
@@ -86,7 +78,7 @@ public static class GameInstaller
             var current = new InstallOutcome
             {
                 GameDirectory = directory,
-                Version = Version,
+                Version = engineVersion,
                 InstalledSha256 = installedHash,
                 OriginalBackedUp = File.Exists(Path.Combine(directory, BackupName)),
                 AlreadyCurrent = true,
@@ -109,7 +101,7 @@ public static class GameInstaller
         var staged = Path.Combine(directory, JarName + ".new");
         try
         {
-            File.Copy(payloadPath, staged, true);
+            File.Copy(payload.Path, staged, true);
             if (File.Exists(target))
             {
                 try
@@ -142,7 +134,7 @@ public static class GameInstaller
         var result = new InstallOutcome
         {
             GameDirectory = directory,
-            Version = Version,
+            Version = engineVersion,
             InstalledSha256 = Sha256(target),
             OriginalBackedUp = backedUp,
             BundledRuntime = bundledRuntime,
@@ -156,6 +148,21 @@ public static class GameInstaller
             result.OriginalBackedUp).Write(directory);
         log?.Invoke("Installed RWML " + result.Version + ".");
         return result;
+    }
+
+    /// <summary>
+    /// Reads the engine version straight from the jar being installed, falling back to the payload's
+    /// declared version (for example a GitHub release tag) and finally to "unknown".
+    /// </summary>
+    private static string EngineVersionOf(GamePayload payload)
+    {
+        var detected = JarVersion.Read(payload.Path);
+        if (detected.Length > 0)
+        {
+            return detected;
+        }
+
+        return string.IsNullOrWhiteSpace(payload.Version) ? JarVersion.Unknown : payload.Version.Trim();
     }
 
     public static bool Restore(string directory, Action<string>? log)

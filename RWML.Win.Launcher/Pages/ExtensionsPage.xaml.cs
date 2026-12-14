@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -17,7 +18,6 @@ public partial class ExtensionsPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
-    private readonly UiText _text;
     private readonly ObservableCollection<ExtensionItem> _installed = new();
     private readonly ObservableCollection<BrowseItem> _browse = new();
     private readonly Dictionary<string, string> _installedVersions = new(StringComparer.Ordinal);
@@ -36,33 +36,11 @@ public partial class ExtensionsPage : UserControl
     {
         _session = session;
         _window = window;
-        _text = session.Text;
         InitializeComponent();
         InstalledList.ItemsSource = _installed;
         BrowseList.ItemsSource = _browse;
-        ApplyLabels();
         RefreshInstalled();
     }
-
-    private void ApplyLabels()
-    {
-        PageTitle.Text = _text.M("extensions.title");
-        PageSubtitle.Text = _text.M("extensions.nextLaunch");
-        InstalledTab.Header = _text.M("extensions.installedTab");
-        BrowseTab.Header = _text.M("extensions.browseTab");
-        InstalledSearch.ToolTip = _text.M("extensions.search");
-        BrowseSearch.ToolTip = _text.M("extensions.browseSearch");
-        ImportButton.Content = _text.M("extensions.import");
-        ImportButton.ToolTip = _text.T("Drop JAR files anywhere in the launcher to install them.",
-            "将一个或多个 JAR 文件拖到启动器窗口即可安装。");
-        RefreshButton.Content = _text.M("extensions.refresh");
-        OpenExtensionsButton.Content = _text.T("Open folder", "打开目录");
-        BrowseRefreshButton.Content = _text.M("extensions.browseRefresh");
-        UpdateAllButton.Content = _text.M("extensions.updateAll");
-        ChooseVersionButton.Content = _text.M("extensions.chooseVersion");
-        InstalledEmptyText.Text = _text.M("extensions.empty");
-    }
-
 
     private void RefreshInstalled()
     {
@@ -184,7 +162,7 @@ public partial class ExtensionsPage : UserControl
             var count = entry.Id is not null && _snapshot.Counts.TryGetValue(entry.Id, out var value)
                 ? value
                 : 1;
-            _installed.Add(new ExtensionItem(entry, count, _text));
+            _installed.Add(new ExtensionItem(entry, count));
         }
 
         InstalledEmptyText.Visibility = _installed.Count == 0
@@ -212,7 +190,7 @@ public partial class ExtensionsPage : UserControl
         if (_session.Library.VersionSelectionRequired)
         {
             InstalledNotice.Visibility = Visibility.Visible;
-            InstalledNoticeText.Text = _text.M("extensions.chooseVersionRequired");
+            InstalledNoticeText.Text = Strings.ExtensionsChooseVersionRequired;
             ChooseVersionButton.Visibility = Visibility.Visible;
         }
         else
@@ -224,7 +202,7 @@ public partial class ExtensionsPage : UserControl
 
     private void InstalledSearchChanged(object sender, TextChangedEventArgs e)
     {
-        // Filtering the cached snapshot is cheap, so there is no debounce timer and no re-parse:
+        // Filtering the cached snapshot is cheap, so there is no debounce timer and no reparse:
         // every keystroke updates the list immediately.
         _installedQuery = InstalledSearch.Text.Trim();
         RenderInstalled();
@@ -315,9 +293,9 @@ public partial class ExtensionsPage : UserControl
             return;
         }
 
-        if (!await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.remove"),
-                _text.F("extensions.removeConfirm", item.Name),
-                _text.M("common.yes"), _text.M("common.no"), danger: true))
+        if (!await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsRemove,
+                string.Format(Strings.ExtensionsRemoveConfirm, item.Name),
+                Strings.CommonYes, Strings.CommonNo, danger: true))
         {
             return;
         }
@@ -358,15 +336,13 @@ public partial class ExtensionsPage : UserControl
             _ = _session.Library.Entries();
             if (_session.Library.VersionSelectionRequired)
             {
-                ShowError(_text.T(
-                    "No installed archive can satisfy the recorded version selection.",
-                    "已安装的扩展档案无法满足当前版本选择。"));
+                ShowError(Strings.NoInstalledArchiveCanSatisfyThe);
             }
 
             return;
         }
 
-        var dialog = new VersionDialog(groups, _text, _window);
+        var dialog = new VersionDialog(groups, _window);
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -392,9 +368,9 @@ public partial class ExtensionsPage : UserControl
 
         var dialog = new OpenFileDialog
         {
-            Title = _text.M("extensions.import"),
-            Filter = _text.M("extensions.archiveFilter") + "|*.jar;*.zip|"
-                     + _text.M("extensions.jarFilter") + "|*.jar",
+            Title = Strings.ExtensionsImport,
+            Filter = Strings.ExtensionsArchiveFilter + "|*.jar;*.zip|"
+                     + Strings.ExtensionsJarFilter + "|*.jar",
             CheckFileExists = true,
             Multiselect = false,
         };
@@ -445,16 +421,15 @@ public partial class ExtensionsPage : UserControl
                 _session.Log("Imported pack " + Path.GetFileName(path) + ": "
                              + report.Installed + " installed, " + report.Skipped.Count + " skipped, "
                              + report.Failed.Count + " failed.");
-                var summary = _text.F("extensions.packSummary", report.Installed,
-                    report.Skipped.Count, report.Failed.Count);
+                var summary = string.Format(Strings.ExtensionsPackSummary, report.Installed, report.Skipped.Count, report.Failed.Count);
                 if (report.Failed.Count > 0)
                 {
-                    summary += Environment.NewLine + _text.M("extensions.packFailed") + ": "
+                    summary += Environment.NewLine + Strings.ExtensionsPackFailed + ": "
                                + string.Join("; ", report.Failed.Values);
                 }
 
-                FluentDialogs.ShowInfo(_window, _text.M("extensions.packTitle"), summary,
-                    _text.M("common.close"));
+                FluentDialogs.ShowInfo(_window, Strings.ExtensionsPackTitle, summary,
+                    Strings.CommonClose);
             }
             else
             {
@@ -473,9 +448,9 @@ public partial class ExtensionsPage : UserControl
         {
             if (!replace && LooksLikeConflict(failure.Message))
             {
-                var prompt = Path.GetFileName(path) + Environment.NewLine + _text.M("extensions.replaceConfirm");
-                if (await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.replace"),
-                    prompt, _text.M("common.yes"), _text.M("common.no")))
+                var prompt = Path.GetFileName(path) + Environment.NewLine + Strings.ExtensionsReplaceConfirm;
+                if (await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsReplace,
+                    prompt, Strings.CommonYes, Strings.CommonNo))
                 {
                     await ImportFileAsync(path, replace: true);
                 }
@@ -541,7 +516,7 @@ public partial class ExtensionsPage : UserControl
     {
         _busy = true;
         SetBusy(true);
-        BrowseStatus.Text = _text.M("extensions.browseLoading");
+        BrowseStatus.Text = Strings.ExtensionsBrowseLoading;
         BrowseProgress.Visibility = Visibility.Visible;
         BrowseProgress.IsIndeterminate = true;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -551,8 +526,8 @@ public partial class ExtensionsPage : UserControl
                 ? await _session.Repository.RefreshAsync(timeout.Token)
                 : await _session.Repository.CatalogAsync(timeout.Token);
             _browseLoaded = true;
+            BrowseStatus.Text = string.Empty;
             RebuildBrowse();
-            BrowseStatus.Text = _text.F("extensions.repositoryCache", _catalog.GeneratedAt);
         }
         catch (OperationCanceledException)
         {
@@ -560,9 +535,7 @@ public partial class ExtensionsPage : UserControl
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
-            BrowseStatus.Text = _text.T(
-                "The catalog request timed out. Check the address and try again.",
-                "目录请求超时，请检查地址后重试。");
+            BrowseStatus.Text = Strings.TheCatalogRequestTimedOutCheck;
             _session.Log("Repository request timed out.");
         }
         catch (Exception failure)
@@ -571,7 +544,7 @@ public partial class ExtensionsPage : UserControl
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
-            BrowseStatus.Text = _text.F("extensions.browseOffline", failure.Message);
+            BrowseStatus.Text = string.Format(Strings.ExtensionsBrowseOffline, failure.Message);
             _session.Log("Repository unavailable: " + failure.Message);
         }
         finally
@@ -598,19 +571,23 @@ public partial class ExtensionsPage : UserControl
             var preview = _catalog.FindPreview(entry.Id) is not null
                           && _catalog.Find(entry.Id) is null;
             var supported = entry.ArtifactsFor("jvm").Any(artifact => artifact.Usable());
-            _browse.Add(new BrowseItem(entry, installed, preview, _text, supported));
+            _browse.Add(new BrowseItem(entry, installed, preview, supported));
         }
 
         _updates = _catalog.Entries.Count(entry => entry.Supports("jvm")
             && _installedVersions.TryGetValue(entry.Id, out var version)
             && ExtensionVersion.Compare(entry.Version, version) > 0);
         UpdatesText.Text = _updates > 0
-            ? _text.F("extensions.updatesAvailable", _updates)
-            : _text.M("extensions.noUpdates");
+            ? string.Format(Strings.ExtensionsUpdatesAvailable, _updates)
+            : Strings.ExtensionsNoUpdates;
         UpdateAllButton.IsEnabled = !_busy && _updates > 0;
         if (_browse.Count == 0)
         {
-            BrowseStatus.Text = _text.M("extensions.browseEmpty");
+            BrowseStatus.Text = Strings.ExtensionsBrowseEmpty;
+        }
+        else if (BrowseStatus.Text == Strings.ExtensionsBrowseEmpty)
+        {
+            BrowseStatus.Text = string.Empty;
         }
     }
 
@@ -642,9 +619,9 @@ public partial class ExtensionsPage : UserControl
         }
 
         if (item.IsPreview
-            && !await FluentDialogs.ConfirmAsync(_window, _text.M("extensions.previewWarningTitle"),
-                _text.F("extensions.previewWarning", item.Name, item.Version),
-                _text.M("extensions.confirmPreview"), _text.M("common.cancel")))
+            && !await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsPreviewWarningTitle,
+                string.Format(Strings.ExtensionsPreviewWarning, item.Name, item.Version),
+                Strings.ExtensionsConfirmPreview, Strings.CommonCancel))
         {
             return;
         }
@@ -653,7 +630,7 @@ public partial class ExtensionsPage : UserControl
         SetBusy(true);
         BrowseProgress.Visibility = Visibility.Visible;
         BrowseProgress.IsIndeterminate = true;
-        BrowseStatus.Text = _text.F("extensions.downloading", item.Name);
+        BrowseStatus.Text = string.Format(Strings.ExtensionsDownloading, item.Name);
         try
         {
             var progress = new TransferProgress((done, total, message) =>
@@ -665,7 +642,7 @@ public partial class ExtensionsPage : UserControl
         }
         catch (Exception failure)
         {
-            BrowseStatus.Text = _text.F("extensions.installFailed", item.Name, failure.Message);
+            BrowseStatus.Text = string.Format(Strings.ExtensionsInstallFailed, item.Name, failure.Message);
             _session.Log("Install failed for " + item.Id + ": " + failure);
         }
         finally
@@ -683,17 +660,15 @@ public partial class ExtensionsPage : UserControl
                      + report.Failed.Count + " failed.");
         if (report.Failed.Count > 0)
         {
-            BrowseStatus.Text = _text.F("extensions.installPartial", report.Failed.Count,
-                string.Join("; ", report.Failed.Values));
+            BrowseStatus.Text = string.Format(Strings.ExtensionsInstallPartial, report.Failed.Count, string.Join("; ", report.Failed.Values));
         }
         else if (report.Skipped.Count > 0)
         {
-            BrowseStatus.Text = _text.F("extensions.installPartial", report.Skipped.Count,
-                string.Join("; ", report.Skipped));
+            BrowseStatus.Text = string.Format(Strings.ExtensionsInstallPartial, report.Skipped.Count, string.Join("; ", report.Skipped));
         }
         else
         {
-            BrowseStatus.Text = _text.F("extensions.installDone", item.Name, item.Version);
+            BrowseStatus.Text = string.Format(Strings.ExtensionsInstallDone, item.Name, item.Version);
         }
 
         RefreshInstalled();
@@ -727,7 +702,7 @@ public partial class ExtensionsPage : UserControl
         {
             foreach (var entry in updates)
             {
-                BrowseStatus.Text = _text.F("extensions.downloading", entry.Name);
+                BrowseStatus.Text = string.Format(Strings.ExtensionsDownloading, entry.Name);
                 var progress = new TransferProgress((done, total, message) =>
                     Dispatcher.BeginInvoke(new Action(() => ReportProgress(done, total, message))));
                 try
@@ -742,7 +717,7 @@ public partial class ExtensionsPage : UserControl
                 }
             }
 
-            BrowseStatus.Text = _text.F("extensions.updateDone", completed);
+            BrowseStatus.Text = string.Format(Strings.ExtensionsUpdateDone, completed);
             RefreshInstalled();
             RebuildBrowse();
         }
@@ -780,7 +755,7 @@ public partial class ExtensionsPage : UserControl
         UpdateAllButton.IsEnabled = !busy && _updates > 0;
         if (busy)
         {
-            BrowseStatus.Text = _text.M("extensions.working");
+            BrowseStatus.Text = Strings.ExtensionsWorking;
         }
     }
 
@@ -811,7 +786,7 @@ public partial class ExtensionsPage : UserControl
         value is not null && value.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     private void ShowError(string message) =>
-        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, Strings.CommonError, message, Strings.CommonClose);
 
     private sealed record InstalledSnapshot(
         IReadOnlyList<ExtensionEntry> Entries,

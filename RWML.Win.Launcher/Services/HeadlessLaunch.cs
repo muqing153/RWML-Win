@@ -25,12 +25,13 @@ internal static class HeadlessLaunch
         try
         {
             job = GameProcessJob.Create(log);
-            var monitor = LaunchService.StartGame(session.GameDirectory, session.ForwardedArguments, log);
+            var monitor = await LaunchService.StartGameAsync(session.GameDirectory, session.ForwardedArguments, log);
             job?.Assign(monitor.Process, log);
 
             monitor.LineRead += line =>
             {
                 if (line.StartsWith("[rwml]", StringComparison.Ordinal)
+                    || line.StartsWith("[rwml:1]", StringComparison.Ordinal)
                     || line.StartsWith("[builtin]", StringComparison.Ordinal))
                 {
                     log(line);
@@ -40,7 +41,7 @@ internal static class HeadlessLaunch
             var staging = await monitor.WaitForStagingAsync();
             if (staging.Problems.Count > 0)
             {
-                log("Extension loading failed: " + string.Join("; ", staging.Problems));
+                log("Startup failed: " + string.Join("; ", staging.Problems));
                 monitor.Dispose();
                 return 2;
             }
@@ -50,7 +51,7 @@ internal static class HeadlessLaunch
                 var code = staging.ExitCode ?? 1;
                 log("The game exited before extensions finished loading (" + code + ").");
                 monitor.Dispose();
-                return code;
+                return code == 0 ? 1 : code;
             }
 
             // Staging completed (or timed out and is still loading): keep the process alive until the

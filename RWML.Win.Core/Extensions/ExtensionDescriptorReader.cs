@@ -1,3 +1,7 @@
+// ============================================================
+// 文件：RWML.Win.Core/Extensions/ExtensionDescriptorReader.cs
+// 职责：从扩展 JAR 的 META-INF/extension.properties 解析描述符（不加载类），并提供带缓存的读取与 SHA-256 计算。
+// ============================================================
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
@@ -8,32 +12,44 @@ using Rwml.Win.Core.Versions;
 
 namespace Rwml.Win.Core.Extensions;
 
-/// <summary>Reads extension descriptors from UTF-8 property files without loading classes.</summary>
+/// <summary>
+/// 从扩展归档内的 UTF-8 属性文件读取描述符，全程不加载任何 Java 类。
+/// 读取结果按文件长度与最后写入时间缓存，避免刷新与检索时反复解压大归档。
+/// </summary>
 public static partial class ExtensionDescriptorReader
 {
+    /// <summary>描述符在 JAR 中的固定位置。</summary>
     public const string DescriptorEntry = "META-INF/extension.properties";
 
     /// <summary>
-    /// Parsed descriptors keyed by full archive path. Every miss hashes the whole archive, and a
-    /// single JVM package can be close to 100 MiB, so caching by the file's length and write stamp
-    /// keeps refreshes and searches off the disk.
+    /// 已解析描述符的缓存，键为归档绝对路径。缓存未命中会完整哈希整个归档，
+    /// 而单个 JVM 包可接近 100 MiB，因此用文件长度与写入时间做失效判断，避免反复读盘。
     /// </summary>
     private static readonly ConcurrentDictionary<string, CacheEntry> Cache =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>串行化缓存未命中的解析，防止并发刷新重复哈希同一大归档。</summary>
     private static readonly object CacheGate = new();
 
+    /// <summary>实际从磁盘解析描述符的次数（缓存未命中计数）。</summary>
     private static long _parseCount;
 
-    /// <summary>Number of descriptors actually parsed from disk (cache misses), for diagnostics.</summary>
+    /// <summary>实际从磁盘解析描述符的次数（缓存未命中），用于诊断。</summary>
     public static long ParseCount => Interlocked.Read(ref _parseCount);
 
-    /// <summary>Number of archives currently cached.</summary>
+    /// <summary>当前缓存中的归档数量。</summary>
     public static int CachedArchiveCount => Cache.Count;
 
+    /// <summary>校验 <c>minRwmlVersion</c> 是否形如 semver（可选 v 前缀及预发布/构建后缀）。</summary>
     [GeneratedRegex("[vV]?[0-9]+(?:\\.[0-9]+){1,2}(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?", RegexOptions.CultureInvariant)]
     private static partial Regex MinVersionPattern();
 
+    /// <summary>
+    /// 读取指定归档的描述符；命中缓存时直接返回，否则加锁解析并写入缓存。
+    /// </summary>
+    /// <param name="archive">归档路径。</param>
+    /// <returns>解析得到的不可变描述符。</returns>
+    /// <exception cref="ExtensionException">文件不存在、缺少描述符或格式非法时抛出。</exception>
     public static ExtensionDescriptor Read(string archive)
     {
         var full = Path.GetFullPath(archive);
@@ -48,7 +64,7 @@ public static partial class ExtensionDescriptorReader
             return descriptor;
         }
 
-        // Serialize misses so concurrent refreshes never hash the same large archive twice.
+        // 串行化缓存未命中，确保并发刷新不会对同一大归档重复哈希。
         lock (CacheGate)
         {
             info.Refresh();
@@ -69,10 +85,13 @@ public static partial class ExtensionDescriptorReader
         }
     }
 
-    /// <summary>Drops the cached descriptor after an archive was installed, replaced or removed.</summary>
+    /// <summary>归档被安装、替换或删除后，丢弃其缓存描述符。</summary>
     public static void Invalidate(string archive) =>
         Cache.TryRemove(Path.GetFullPath(archive), out _);
 
+    /// <summary>
+    /// 尝试命中缓存：仅当文件长度与最后写入时间都一致时才视为有效。
+    /// </summary>
     private static bool TryCached(string full, long length, DateTime lastWriteUtc,
         out ExtensionDescriptor descriptor)
     {
@@ -88,6 +107,9 @@ public static partial class ExtensionDescriptorReader
         return false;
     }
 
+    /// <summary>
+    /// 打开归档读取描述符并计算 SHA-256；任何非扩展异常都会包装为 <see cref="ExtensionException"/>。
+    /// </summary>
     private static ExtensionDescriptor ReadUncached(string full)
     {
         try
@@ -110,10 +132,11 @@ public static partial class ExtensionDescriptorReader
         }
     }
 
+    /// <summary>缓存条目：记录文件长度、最后写入时间与解析结果，用于判断是否失效。</summary>
     private readonly record struct CacheEntry(long Length, DateTime LastWriteUtc,
         ExtensionDescriptor Descriptor);
 
-    /// <summary>Built-in descriptors use the same format but have no source archive.</summary>
+    /// <summary>内置描述符格式相同，但没有源归档，因此尺寸为 0、摘要为空。</summary>
     public static ExtensionDescriptor ReadBuiltIn(Stream stream, string version)
     {
         var properties = JavaProperties.Load(stream, System.Text.Encoding.UTF8);
@@ -121,6 +144,10 @@ public static partial class ExtensionDescriptorReader
         return Descriptor(properties, null, 0, string.Empty);
     }
 
+    /// <summary>
+    /// 校验必填字段与版本格式，并把属性映射为不可变描述符。
+    /// <paramref name="source"/> 为 null 表示内置扩展；否则同时记录归档路径、大小与摘要。
+    /// </summary>
     private static ExtensionDescriptor Descriptor(JavaProperties properties, string? source, long size, string digest)
     {
         var id = Required(properties, "id");
@@ -172,6 +199,9 @@ public static partial class ExtensionDescriptorReader
         };
     }
 
+    /// <summary>
+    /// 解析布尔型属性，接受 <c>true</c>/<c>1</c>/<c>yes</c>/<c>on</c>，并支持多个别名键。
+    /// </summary>
     private static bool Flag(JavaProperties properties, params string[] aliases)
     {
         foreach (var key in aliases)

@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +16,6 @@ public partial class RepositoryPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
-    private readonly UiText _text;
     private readonly ObservableCollection<UpdateRow> _updates = new();
     private Catalog? _catalog;
     private bool _busy;
@@ -25,32 +25,10 @@ public partial class RepositoryPage : UserControl
     {
         _session = session;
         _window = window;
-        _text = session.Text;
         InitializeComponent();
         UpdatesList.ItemsSource = _updates;
-        ApplyLabels();
         SourceBox.Text = _session.Repository.Location.ToString();
         Loaded += OnLoaded;
-    }
-
-    private void ApplyLabels()
-    {
-        PageTitle.Text = _text.T("Extension repository", "扩展仓库");
-        PageSubtitle.Text = _text.T(
-            "Choose where the catalog comes from, refresh it, and install updates in one place.",
-            "选择目录来源、刷新缓存，并在此处集中安装更新。");
-        SourceTitle.Text = _text.T("Catalog address", "目录地址");
-        SourceHint.Text = _text.T(
-            "The catalog must be served over HTTPS. RWML downloads extension archives only when their SHA-256 digest matches.",
-            "目录必须通过 HTTPS 提供。只有 SHA-256 摘要匹配时才会安装扩展档案。");
-        SaveSourceButton.Content = _text.M("launcher.jvmSave");
-        ResetSourceButton.Content = _text.T("Use default", "恢复默认");
-        CacheFolderButton.Content = _text.T("Open data folder", "打开数据目录");
-        CatalogTitle.Text = _text.T("Catalog cache", "目录缓存");
-        RefreshButton.Content = _text.M("extensions.browseRefresh");
-        UpdatesTitle.Text = _text.T("Available updates", "可用更新");
-        UpdateAllButton.Content = _text.M("extensions.updateAll");
-        UpdatesEmpty.Text = _text.M("extensions.noUpdates");
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -58,9 +36,7 @@ public partial class RepositoryPage : UserControl
         if (!string.IsNullOrWhiteSpace(
                 Environment.GetEnvironmentVariable(RepositoryConfig.EnvironmentVariable)))
         {
-            SourceStatus.Text = _text.T(
-                "RWML_REPOSITORY_INDEX is set and overrides this value for this session.",
-                "当前会话由环境变量 RWML_REPOSITORY_INDEX 覆盖此地址。");
+            SourceStatus.Text = Strings.RWMLREPOSITORYINDEXIsSetAnd;
         }
 
         await LoadAsync();
@@ -78,7 +54,7 @@ public partial class RepositoryPage : UserControl
         SetBusy(true);
         Progress.Visibility = Visibility.Visible;
         Progress.IsIndeterminate = true;
-        Status.Text = _text.M("extensions.browseLoading");
+        Status.Text = Strings.ExtensionsBrowseLoading;
         var repository = _session.Repository;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try
@@ -98,15 +74,14 @@ public partial class RepositoryPage : UserControl
             if (ReferenceEquals(repository, _session.Repository))
             {
                 ShowCatalog(catalog, repository);
-                Status.Text = _text.F("extensions.repositoryCache", Display(catalog.GeneratedAt));
+                Status.Text = string.Empty;
             }
         }
         catch (OperationCanceledException)
         {
             if (ReferenceEquals(repository, _session.Repository))
             {
-                Status.Text = _text.T("Loading the catalog timed out. Try refreshing.",
-                    "加载目录超时，请尝试刷新。");
+                Status.Text = Strings.LoadingTheCatalogTimedOutTry;
             }
             _session.Log("Repository request timed out.");
         }
@@ -114,7 +89,7 @@ public partial class RepositoryPage : UserControl
         {
             if (ReferenceEquals(repository, _session.Repository))
             {
-                Status.Text = _text.F("extensions.browseOffline", failure.Message);
+                Status.Text = string.Format(Strings.ExtensionsBrowseOffline, failure.Message);
             }
             _session.Log("Repository unavailable: " + failure);
         }
@@ -140,9 +115,7 @@ public partial class RepositoryPage : UserControl
     {
         _catalog = catalog;
         var generated = Display(catalog.GeneratedAt);
-        CatalogInfo.Text = _text.T(
-            catalog.Size + " extensions · generated " + generated + " · " + repository.Location,
-            catalog.Size + " 个扩展 · 生成于 " + generated + " · " + repository.Location);
+        CatalogInfo.Text = string.Format(Strings.CatalogInfo, catalog.Size, generated, repository.Location);
         RebuildUpdates();
     }
 
@@ -154,8 +127,7 @@ public partial class RepositoryPage : UserControl
         UpdatesInfo.Text = string.Empty;
         UpdatesInfo.Visibility = Visibility.Collapsed;
         UpdatesEmpty.Visibility = Visibility.Collapsed;
-        Status.Text = _text.T("No catalog loaded. Click Refresh to download it.",
-            "尚未加载目录，点击刷新获取。");
+        Status.Text = Strings.NoCatalogLoadedClickRefreshTo;
     }
 
     private static string Display(string value) =>
@@ -185,12 +157,12 @@ public partial class RepositoryPage : UserControl
 
         foreach (var update in updates)
         {
-            _updates.Add(new UpdateRow(update, _text));
+            _updates.Add(new UpdateRow(update));
         }
 
         UpdatesInfo.Text = _updates.Count == 0
             ? string.Empty
-            : _text.F("extensions.updatesAvailable", _updates.Count);
+            : string.Format(Strings.ExtensionsUpdatesAvailable, _updates.Count);
         UpdatesInfo.Visibility = _updates.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         UpdatesEmpty.Visibility = _updates.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateAllButton.IsEnabled = !_busy && _updates.Count > 0;
@@ -210,15 +182,14 @@ public partial class RepositoryPage : UserControl
         var value = SourceBox.Text.Trim();
         if (value.Length == 0)
         {
-            SourceStatus.Text = _text.T("Enter a catalog address first.", "请先输入目录地址。");
+            SourceStatus.Text = Strings.EnterACatalogAddressFirst;
             return;
         }
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
             || !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
-            SourceStatus.Text = _text.T("The catalog address must be an absolute HTTPS URL.",
-                "目录地址必须是完整的 HTTPS 地址。");
+            SourceStatus.Text = Strings.TheCatalogAddressMustBeAn;
             return;
         }
 
@@ -227,7 +198,7 @@ public partial class RepositoryPage : UserControl
             _session.UseRepositoryIndex(value);
             SourceBox.Text = _session.Repository.Location.ToString();
             ClearCatalog();
-            SourceStatus.Text = _text.T("Catalog address saved.", "目录地址已保存。");
+            SourceStatus.Text = Strings.CatalogAddressSaved;
             await LoadAsync();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
@@ -244,7 +215,7 @@ public partial class RepositoryPage : UserControl
         {
             _session.UseRepositoryIndex(RepositoryConfig.DefaultIndex);
             ClearCatalog();
-            SourceStatus.Text = _text.T("The default catalog is in use.", "已恢复默认目录。");
+            SourceStatus.Text = Strings.TheDefaultCatalogIsInUse;
             await LoadAsync();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
@@ -316,13 +287,12 @@ public partial class RepositoryPage : UserControl
                          + report.Imported.Count + " imported, " + report.Skipped.Count
                          + " skipped, " + report.Failed.Count + " failed.");
             Status.Text = report.Failed.Count == 0
-                ? _text.F("extensions.installDone", report.Id, report.Version)
-                : _text.F("extensions.installPartial", report.Failed.Count,
-                    string.Join("; ", report.Failed.Values));
+                ? string.Format(Strings.ExtensionsInstallDone, report.Id, report.Version)
+                : string.Format(Strings.ExtensionsInstallPartial, report.Failed.Count, string.Join("; ", report.Failed.Values));
         }
         catch (Exception failure)
         {
-            Status.Text = _text.F("extensions.installFailed", id, failure.Message);
+            Status.Text = string.Format(Strings.ExtensionsInstallFailed, id, failure.Message);
             _session.Log("Update failed for " + id + ": " + failure);
         }
         finally
@@ -351,19 +321,17 @@ public partial class RepositoryPage : UserControl
     }
 
     private void ShowError(string message) =>
-        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, Strings.CommonError, message, Strings.CommonClose);
 }
 
 public sealed class UpdateRow
 {
-    public UpdateRow(AvailableUpdate update, UiText text)
+    public UpdateRow(AvailableUpdate update)
     {
         Id = update.Id;
         Name = update.Entry.Name;
-        Versions = text.T(
-            "Installed " + update.InstalledVersion + " → " + update.Entry.Version,
-            "已安装 " + update.InstalledVersion + " → " + update.Entry.Version);
-        UpdateText = text.M("extensions.update");
+        Versions = string.Format(Strings.UpdateVersions, update.InstalledVersion, update.Entry.Version);
+        UpdateText = Strings.ExtensionsUpdate;
     }
 
     public string Id { get; }

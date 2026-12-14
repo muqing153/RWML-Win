@@ -1,11 +1,10 @@
-using System.Globalization;
+using Rwml.Win.Launcher.Localization;
 using System.IO;
 using Rwml.Win.Core;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Extensions;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Core.Launch;
-using Rwml.Win.Core.Localization;
 using Rwml.Win.Core.Repository;
 using Rwml.Win.Launcher.Dialogs;
 
@@ -17,7 +16,7 @@ namespace Rwml.Win.Launcher.Services;
 /// </summary>
 public sealed class LauncherSession : IDisposable
 {
-    private readonly object _logGate = new();
+    private readonly LauncherLog _log;
 
     private LauncherSession(string gameDirectory, string? explicitDirectory,
         bool sessionMode, bool managerMode, bool noLauncherMode,
@@ -32,8 +31,8 @@ public sealed class LauncherSession : IDisposable
         ForwardedArguments = forwarded;
 
         Directory.CreateDirectory(DataDirectory);
-        Messages = new Messages(DataDirectory);
-        Text = new UiText(Messages);
+        LanguagePreference = new LanguagePreference(DataDirectory);
+        LauncherCulture.Apply(LanguagePreference.Language);
 
         // The engine version is read straight from the installed jar, while the launcher's own
         // software version is defined by the build (AppInfo.SoftwareVersion). Keeping them separate
@@ -52,6 +51,7 @@ public sealed class LauncherSession : IDisposable
                 ? InstallState.Read(gameDirectory)?.Version ?? string.Empty
                 : string.Empty);
         LogPath = Path.Combine(DataDirectory, "rwml-win.log");
+        _log = new LauncherLog(LogPath);
 
         if (!string.IsNullOrWhiteSpace(explicitDirectory)
             && GameLocator.IsGameDirectory(explicitDirectory))
@@ -90,9 +90,8 @@ public sealed class LauncherSession : IDisposable
 
     public IReadOnlyList<string> ForwardedArguments { get; }
 
-    public Messages Messages { get; }
+    internal LanguagePreference LanguagePreference { get; }
 
-    public UiText Text { get; }
 
     public ExtensionLibrary Library { get; }
 
@@ -166,22 +165,11 @@ public sealed class LauncherSession : IDisposable
         Log("Repository index changed to " + Repository.Location);
     }
 
-    public void Log(string message)
-    {
-        try
-        {
-            lock (_logGate)
-            {
-                File.AppendAllText(LogPath,
-                    "[" + DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) + "] "
-                    + message + Environment.NewLine);
-            }
-        }
-        catch (Exception)
-        {
-            // Logging must never break launching.
-        }
-    }
+    public void Log(string message) => _log.Write(message);
+
+    public void EnsureLogExists() => _log.EnsureExists();
+
+    public void ClearLog() => _log.Clear();
 
     public void Dispose() => Repository.Dispose();
 
@@ -222,9 +210,7 @@ public sealed class LauncherSession : IDisposable
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
-                ? "选择 Rusted Warfare 游戏目录"
-                : "Select the Rusted Warfare game folder",
+            Title = Strings.SelectTheRustedWarfareGameFolder,
             Multiselect = false,
         };
 
@@ -241,9 +227,7 @@ public sealed class LauncherSession : IDisposable
                 return Path.GetFullPath(selected);
             }
 
-            var message = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
-                ? "该目录中缺少 game-lib.jar 或 Rusted Warfare.exe，请重新选择。"
-                : "This folder does not contain game-lib.jar and Rusted Warfare.exe. Choose the game folder again.";
+            var message = Strings.ChooseGameFolderAgain;
             // Early bootstrap, before any window exists: show a plain message box synchronously
             // so the folder-selection loop can wait for the user.
             System.Windows.MessageBox.Show(message, "RWML",

@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="ANativeWindowsHostForRWML" xml:space="preserve">
+    <value>RWML 的原生 Windows 宿主。</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="AvailableUpdates" xml:space="preserve">
+    <value>可用更新</value>
+  </data>
+  <data name="BundledWithTheGame" xml:space="preserve">
+    <value>随游戏目录安装</value>
+  </data>
+  <data name="CancelLaunch" xml:space="preserve">
+    <value>取消启动</value>
+  </data>
+  <data name="CatalogAddress" xml:space="preserve">
+    <value>目录地址</value>
+  </data>
+  <data name="CatalogAddressSaved" xml:space="preserve">
+    <value>目录地址已保存。</value>
+  </data>
+  <data name="CatalogCache" xml:space="preserve">
+    <value>目录缓存</value>
+  </data>
+  <data name="CatalogInfo" xml:space="preserve">
+    <value>{0} 个扩展 · 生成于 {1} · {2}</value>
+  </data>
+  <data name="ChangingTheFolderRestartsTheLauncher" xml:space="preserve">
+    <value>更改目录将重启启动器。扩展与存档保持原位置不变。</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>选择目录…</value>
+  </data>
+  <data name="ChooseGameFolderAgain" xml:space="preserve">
+    <value>该目录中缺少 game-lib.jar 或 Rusted Warfare.exe，请重新选择。</value>
+  </data>
+  <data name="ChooseOneArchiveForEveryExtension" xml:space="preserve">
+    <value>为存在多个版本的扩展各选择一个档案。选择将在下次启动游戏时生效。</value>
+  </data>
+  <data name="ChooseWhereTheCatalogComesFrom" xml:space="preserve">
+    <value>选择目录来源、刷新缓存，并在此处集中安装更新。</value>
+  </data>
+  <data name="ClearLog" xml:space="preserve">
+    <value>清空日志</value>
+  </data>
+  <data name="CloseTheGameToPlayAgain" xml:space="preserve">
+    <value>退出游戏后可再次启动</value>
+  </data>
+  <data name="CommonCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="CommonClose" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="CommonError" xml:space="preserve">
+    <value>操作失败</value>
+  </data>
+  <data name="CommonNo" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="CommonYes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>复制全部</value>
+  </data>
+  <data name="Credits" xml:space="preserve">
+    <value>致谢</value>
+  </data>
+  <data name="DetectInstalledRuntimes" xml:space="preserve">
+    <value>检测已安装运行时</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>未启用</value>
+  </data>
+  <data name="DropJARExtensionsOrZIPExtension" xml:space="preserve">
+    <value>将 JAR 扩展或 ZIP 扩展包拖到启动器窗口即可导入。</value>
+  </data>
+  <data name="EnabledCountSuffix" xml:space="preserve">
+    <value> 个已启用</value>
+  </data>
+  <data name="EngineReleases" xml:space="preserve">
+    <value>引擎发行版</value>
+  </data>
+  <data name="EnterACatalogAddressFirst" xml:space="preserve">
+    <value>请先输入目录地址。</value>
+  </data>
+  <data name="ExitTheGameBeforeSwitchingFolders" xml:space="preserve">
+    <value>请先退出游戏再切换目录。</value>
+  </data>
+  <data name="ExtensionChangesAreSavedTheNext" xml:space="preserve">
+    <value>扩展变更已保存，下次游戏进程启动时生效。</value>
+  </data>
+  <data name="ExtensionRepository" xml:space="preserve">
+    <value>扩展仓库</value>
+  </data>
+  <data name="ExtensionsArchiveFilter" xml:space="preserve">
+    <value>扩展归档 (*.jar、*.zip)</value>
+  </data>
+  <data name="ExtensionsBrowseEmpty" xml:space="preserve">
+    <value>仓库中没有匹配的扩展。</value>
+  </data>
+  <data name="ExtensionsBrowseLoading" xml:space="preserve">
+    <value>正在读取扩展仓库</value>
+  </data>
+  <data name="ExtensionsBrowseOffline" xml:space="preserve">
+    <value>扩展仓库不可用：{0}</value>
+  </data>
+  <data name="ExtensionsBrowseRefresh" xml:space="preserve">
+    <value>刷新目录</value>
+  </data>
+  <data name="ExtensionsBrowseSearch" xml:space="preserve">
+    <value>按名称、标签或标识搜索仓库</value>
+  </data>
+  <data name="ExtensionsBrowseTab" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="ExtensionsBuiltin" xml:space="preserve">
+    <value>内置扩展</value>
+  </data>
+  <data name="ExtensionsChooseVersion" xml:space="preserve">
+    <value>选择版本</value>
+  </data>
+  <data name="ExtensionsChooseVersionRequired" xml:space="preserve">
+    <value>检测到扩展版本冲突，请先选择要使用的版本。</value>
+  </data>
+  <data name="ExtensionsConfirmPreview" xml:space="preserve">
+    <value>下载预览版</value>
+  </data>
+  <data name="ExtensionsDisabled" xml:space="preserve">
+    <value>下次启动时禁用</value>
+  </data>
+  <data name="ExtensionsDownloadPreview" xml:space="preserve">
+    <value>预览版 {0}</value>
+  </data>
+  <data name="ExtensionsDownloading" xml:space="preserve">
+    <value>正在下载 {0}</value>
+  </data>
+  <data name="ExtensionsDownloads" xml:space="preserve">
+    <value>下载量</value>
+  </data>
+  <data name="ExtensionsEmpty" xml:space="preserve">
+    <value>尚未安装扩展，可选择扩展 jar 文件导入。</value>
+  </data>
+  <data name="ExtensionsEnabled" xml:space="preserve">
+    <value>下次启动时启用</value>
+  </data>
+  <data name="ExtensionsHomepage" xml:space="preserve">
+    <value>主页</value>
+  </data>
+  <data name="ExtensionsImport" xml:space="preserve">
+    <value>导入拓展</value>
+  </data>
+  <data name="ExtensionsInstall" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="ExtensionsInstallDone" xml:space="preserve">
+    <value>已安装 {0} {1}。</value>
+  </data>
+  <data name="ExtensionsInstallFailed" xml:space="preserve">
+    <value>无法安装 {0}：{1}</value>
+  </data>
+  <data name="ExtensionsInstallPartial" xml:space="preserve">
+    <value>{0} 个归档失败：{1}</value>
+  </data>
+  <data name="ExtensionsInstalledTab" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="ExtensionsInstalledVersion" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="ExtensionsInvalid" xml:space="preserve">
+    <value>无效扩展文件</value>
+  </data>
+  <data name="ExtensionsIoGithubRwmlBuiltinDescription" xml:space="preserve">
+    <value>RWML 默认界面，启用自定义界面扩展后会自动让位。</value>
+  </data>
+  <data name="ExtensionsIoGithubRwmlBuiltinName" xml:space="preserve">
+    <value>RWML 内置界面</value>
+  </data>
+  <data name="ExtensionsJarFilter" xml:space="preserve">
+    <value>扩展 jar 文件 (*.jar)</value>
+  </data>
+  <data name="ExtensionsNextLaunch" xml:space="preserve">
+    <value>管理已安装的扩展。</value>
+  </data>
+  <data name="ExtensionsNoUpdates" xml:space="preserve">
+    <value>已安装的扩展均为最新版本。</value>
+  </data>
+  <data name="ExtensionsNotInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="ExtensionsPackFailed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="ExtensionsPackSummary" xml:space="preserve">
+    <value>已导入 {0} 个 · 已跳过 {1} 个 · 失败 {2} 个</value>
+  </data>
+  <data name="ExtensionsPackTitle" xml:space="preserve">
+    <value>扩展整合包</value>
+  </data>
+  <data name="ExtensionsPreviewWarning" xml:space="preserve">
+    <value>{0} {1} 是预览版，可能存在错误或导致游戏不稳定。是否继续下载？</value>
+  </data>
+  <data name="ExtensionsPreview" xml:space="preserve">
+    <value>预览版</value>
+  </data>
+  <data name="ExtensionsPreviewWarningTitle" xml:space="preserve">
+    <value>下载预览版？</value>
+  </data>
+  <data name="ExtensionsRefresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="ExtensionsReinstall" xml:space="preserve">
+    <value>重新安装</value>
+  </data>
+  <data name="ExtensionsRemove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="ExtensionsRemoveConfirm" xml:space="preserve">
+    <value>移除 {0}？扩展文件将被删除，扩展数据会保留。</value>
+  </data>
+  <data name="ExtensionsReplace" xml:space="preserve">
+    <value>替换扩展？</value>
+  </data>
+  <data name="ExtensionsReplaceConfirm" xml:space="preserve">
+    <value>已安装相同标识的扩展，是否替换其文件？</value>
+  </data>
+  <data name="ExtensionsSearch" xml:space="preserve">
+    <value>按名称或标识搜索</value>
+  </data>
+  <data name="ExtensionsTitle" xml:space="preserve">
+    <value>扩展管理</value>
+  </data>
+  <data name="ExtensionsUpdate" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ExtensionsUpdateAll" xml:space="preserve">
+    <value>全部更新</value>
+  </data>
+  <data name="ExtensionsUpdateDone" xml:space="preserve">
+    <value>已更新 {0} 个扩展。</value>
+  </data>
+  <data name="ExtensionsUpdatesAvailable" xml:space="preserve">
+    <value>有 {0} 个扩展可以更新</value>
+  </data>
+  <data name="ExtensionsUseVersion" xml:space="preserve">
+    <value>选择此版本</value>
+  </data>
+  <data name="ExtensionsVersionInactive" xml:space="preserve">
+    <value>其他版本</value>
+  </data>
+  <data name="ExtensionsVersionInactiveDisabled" xml:space="preserve">
+    <value>其他版本 · 已禁用</value>
+  </data>
+  <data name="ExtensionsVersionPending" xml:space="preserve">
+    <value>待选择版本</value>
+  </data>
+  <data name="ExtensionsVersionPendingDisabled" xml:space="preserve">
+    <value>待选择版本 · 已禁用</value>
+  </data>
+  <data name="ExtensionsVersionSelected" xml:space="preserve">
+    <value>下次启动使用此版本</value>
+  </data>
+  <data name="ExtensionsVersionSelectedDisabled" xml:space="preserve">
+    <value>已选版本 · 已禁用</value>
+  </data>
+  <data name="ExtensionsWorking" xml:space="preserve">
+    <value>正在处理</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="GameAlreadyRunning" xml:space="preserve">
+    <value>游戏已在运行</value>
+  </data>
+  <data name="GameEntryInstalled" xml:space="preserve">
+    <value>已接管游戏入口</value>
+  </data>
+  <data name="GameEntryNotInstalled" xml:space="preserve">
+    <value>未接管游戏入口</value>
+  </data>
+  <data name="GameExitCode" xml:space="preserve">
+    <value>游戏已退出，退出码 {0}</value>
+  </data>
+  <data name="GameFilesVerified" xml:space="preserve">
+    <value>游戏文件已验证</value>
+  </data>
+  <data name="GameFolder" xml:space="preserve">
+    <value>游戏目录</value>
+  </data>
+  <data name="GamePathLabel" xml:space="preserve">
+    <value>游戏目录：</value>
+  </data>
+  <data name="GameReady" xml:space="preserve">
+    <value>游戏已就绪</value>
+  </data>
+  <data name="GameRunning" xml:space="preserve">
+    <value>游戏运行中</value>
+  </data>
+  <data name="GameVersionInfo" xml:space="preserve">
+    <value>RWML 引擎 {0} · Windows 启动器 {1}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="InstallJava25" xml:space="preserve">
+    <value>安装 Java 25</value>
+  </data>
+  <data name="InstallJava25NextToThe" xml:space="preserve">
+    <value>在游戏目录安装 Java 25</value>
+  </data>
+  <data name="Installation" xml:space="preserve">
+    <value>安装位置</value>
+  </data>
+  <data name="InstallationDetails" xml:space="preserve">
+    <value>游戏目录：{0}
+引擎（game-lib.jar）：{1}
+游戏入口：{2}
+Java：{3}</value>
+  </data>
+  <data name="Java25IsReady" xml:space="preserve">
+    <value>Java 25 已就绪：</value>
+  </data>
+  <data name="Java25Missing" xml:space="preserve">
+    <value>Java 25 未安装</value>
+  </data>
+  <data name="Java25WillBeDownloadedFrom" xml:space="preserve">
+    <value>将从 Adoptium 下载 Java 25 并安装到游戏目录，是否继续？</value>
+  </data>
+  <data name="Java25WillBePreparedOn" xml:space="preserve">
+    <value>首次启动时将准备 Java 25。</value>
+  </data>
+  <data name="JavaNotFoundYet" xml:space="preserve">
+    <value>尚未找到</value>
+  </data>
+  <data name="JavaNotFoundYetTheFirst" xml:space="preserve">
+    <value>Java：尚未找到，首次启动游戏时会自动下载运行时。</value>
+  </data>
+  <data name="JavaPathLabel" xml:space="preserve">
+    <value>Java：</value>
+  </data>
+  <data name="JavaRuntime" xml:space="preserve">
+    <value>Java 运行时</value>
+  </data>
+  <data name="JavaVersionLabel" xml:space="preserve">
+    <value>Java </value>
+  </data>
+  <data name="KeepTheLauncherOpenAfterThe" xml:space="preserve">
+    <value>退出游戏后保留启动器，可直接再次启动游戏。</value>
+  </data>
+  <data name="KeepTheLauncherOpenWhilePlaying" xml:space="preserve">
+    <value>游戏运行时保持启动器可见</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="LaunchCancelled" xml:space="preserve">
+    <value>已取消启动</value>
+  </data>
+  <data name="LaunchFailed" xml:space="preserve">
+    <value>启动失败</value>
+  </data>
+  <data name="LaunchLog" xml:space="preserve">
+    <value>启动日志</value>
+  </data>
+  <data name="LauncherDiagnostics" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="LauncherFailed" xml:space="preserve">
+    <value>启动失败，请查看日志。</value>
+  </data>
+  <data name="LauncherInstalled" xml:space="preserve">
+    <value>已由启动器接管</value>
+  </data>
+  <data name="LauncherIsNotTheGameEntry" xml:space="preserve">
+    <value>启动器未接管游戏入口</value>
+  </data>
+  <data name="LauncherJvmHint" xml:space="preserve">
+    <value>留空使用默认值，保存后在启动游戏时生效。</value>
+  </data>
+  <data name="LauncherJvmInitialHeap" xml:space="preserve">
+    <value>初始堆内存（-Xms，MiB）</value>
+  </data>
+  <data name="LauncherJvmInvalid" xml:space="preserve">
+    <value>请输入正整数或留空。初始堆内存不能超过最大堆内存，线程栈至少为 256 KiB。</value>
+  </data>
+  <data name="LauncherJvmMaxHeap" xml:space="preserve">
+    <value>最大堆内存（-Xmx，MiB）</value>
+  </data>
+  <data name="LauncherJvmOptions" xml:space="preserve">
+    <value>启动参数</value>
+  </data>
+  <data name="LauncherJvmSave" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="LauncherJvmThreadStack" xml:space="preserve">
+    <value>线程栈大小（-Xss，KiB）</value>
+  </data>
+  <data name="LauncherLoading" xml:space="preserve">
+    <value>正在准备游戏</value>
+  </data>
+  <data name="LauncherLog" xml:space="preserve">
+    <value>启动器日志：</value>
+  </data>
+  <data name="LauncherPreferencesRuntimeAndPaths" xml:space="preserve">
+    <value>启动器偏好、运行时和路径。</value>
+  </data>
+  <data name="LauncherReady" xml:space="preserve">
+    <value>准备就绪</value>
+  </data>
+  <data name="LauncherStart" xml:space="preserve">
+    <value>启动游戏</value>
+  </data>
+  <data name="LauncherSubtitle" xml:space="preserve">
+    <value>启动游戏前管理扩展。</value>
+  </data>
+  <data name="LauncherBrandName" xml:space="preserve">
+    <value>RWML 启动器</value>
+  </data>
+  <data name="LauncherTitle" xml:space="preserve">
+    <value>RWML-Win</value>
+  </data>
+  <data name="LinksOpenInYourDefaultBrowser" xml:space="preserve">
+    <value>链接将在默认浏览器中打开。</value>
+  </data>
+  <data name="LoadingExtensions" xml:space="preserve">
+    <value>正在加载扩展</value>
+  </data>
+  <data name="LoadingTheCatalogTimedOutTry" xml:space="preserve">
+    <value>加载目录超时，请尝试刷新。</value>
+  </data>
+  <data name="NativeWindowsLauncher" xml:space="preserve">
+    <value>( •̀ ω •́ )✧</value>
+  </data>
+  <data name="NoCatalogLoadedClickRefreshTo" xml:space="preserve">
+    <value>尚未加载目录，点击刷新获取。</value>
+  </data>
+  <data name="NoInstalledArchiveCanSatisfyThe" xml:space="preserve">
+    <value>已安装的扩展档案无法满足当前版本选择。</value>
+  </data>
+  <data name="NoInstalledArchivesCanSatisfyThe" xml:space="preserve">
+    <value>已安装的扩展档案无法满足当前版本选择。</value>
+  </data>
+  <data name="NoJava25RuntimeFoundYet" xml:space="preserve">
+    <value>尚未找到 Java 25 运行时。</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>未安装</value>
+  </data>
+  <data name="OpenDataFolder" xml:space="preserve">
+    <value>打开数据目录</value>
+  </data>
+  <data name="OpenFolder" xml:space="preserve">
+    <value>打开目录</value>
+  </data>
+  <data name="OpenGameFolder" xml:space="preserve">
+    <value>打开游戏目录</value>
+  </data>
+  <data name="OpenLog" xml:space="preserve">
+    <value>查看日志</value>
+  </data>
+  <data name="OpenRuntimeFolder" xml:space="preserve">
+    <value>打开运行时目录</value>
+  </data>
+  <data name="OriginalExecutable" xml:space="preserve">
+    <value>仍是原版可执行文件</value>
+  </data>
+  <data name="OriginalFiles" xml:space="preserve">
+    <value>原版文件</value>
+  </data>
+  <data name="Passed" xml:space="preserve">
+    <value>通过</value>
+  </data>
+  <data name="Pending" xml:space="preserve">
+    <value>待验证</value>
+  </data>
+  <data name="Play" xml:space="preserve">
+    <value>启动游戏</value>
+  </data>
+  <data name="Playing" xml:space="preserve">
+    <value>游戏运行中</value>
+  </data>
+  <data name="PreparingJava" xml:space="preserve">
+    <value>正在准备 Java 运行环境</value>
+  </data>
+  <data name="PreparingJava25" xml:space="preserve">
+    <value>正在准备 Java 25…</value>
+  </data>
+  <data name="ProjectLinks" xml:space="preserve">
+    <value>项目链接</value>
+  </data>
+  <data name="RWMLForWindows" xml:space="preserve">
+    <value>RWML for Windows</value>
+  </data>
+  <data name="RWMLIsDevelopedByTheRWPP" xml:space="preserve">
+    <value>RWML 由 RWPP Team 开发。Rusted Warfare 归 Corroding Games 所有。本包装器用 Windows 启动器接管游戏可执行文件，不修改 Java 项目。</value>
+  </data>
+  <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
+    <value>RWML 需要 Java 25。安装到游戏目录可避免下次启动时下载。</value>
+  </data>
+  <data name="RWMLOnGitHub" xml:space="preserve">
+    <value>GitHub 上的 RWML</value>
+  </data>
+  <data name="RWMLREPOSITORYINDEXIsSetAnd" xml:space="preserve">
+    <value>当前会话由环境变量 RWML_REPOSITORY_INDEX 覆盖此地址。</value>
+  </data>
+  <data name="ReadyToPlay" xml:space="preserve">
+    <value>准备开始</value>
+  </data>
+  <data name="Repository" xml:space="preserve">
+    <value>扩展仓库</value>
+  </data>
+  <data name="RetryCopy" xml:space="preserve">
+    <value>重试复制</value>
+  </data>
+  <data name="RustedWarfare64ExeIsMissing" xml:space="preserve">
+    <value>缺少 Rusted Warfare - 64.exe，请在 Steam 中验证游戏文件。</value>
+  </data>
+  <data name="RustedWarfare64ExeWasNot" xml:space="preserve">
+    <value>找不到 Rusted Warfare - 64.exe，请在 Steam 中验证游戏文件。</value>
+  </data>
+  <data name="RustedWarfareIsAlreadyRunningClose" xml:space="preserve">
+    <value>检测到铁锈战争已在运行，请先退出已有游戏。</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>已保存</value>
+  </data>
+  <data name="SelectTheRustedWarfareGameFolder" xml:space="preserve">
+    <value>选择 Rusted Warfare 游戏目录</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="SoftwareVersion" xml:space="preserve">
+    <value>软件版本 </value>
+  </data>
+  <data name="StartingRWML" xml:space="preserve">
+    <value>正在启动 RWML</value>
+  </data>
+  <data name="StartingTheGameEngine" xml:space="preserve">
+    <value>正在初始化游戏引擎</value>
+  </data>
+  <data name="SteamEntryInstalled" xml:space="preserve">
+    <value>Steam 入口已接管</value>
+  </data>
+  <data name="SteamStartedThisLauncherAsThe" xml:space="preserve">
+    <value>Steam 已将当前启动器作为游戏入口启动，无法立即更改目录。请重新运行安装程序以迁移安装。</value>
+  </data>
+  <data name="StillNoJava25RuntimeInstall" xml:space="preserve">
+    <value>仍未找到 Java 25 运行时。请安装，或让游戏自动下载。</value>
+  </data>
+  <data name="StillWaitingForTheGame" xml:space="preserve">
+    <value>仍在等待游戏启动…</value>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>系统默认</value>
+  </data>
+  <data name="SystemOrCachedRuntime" xml:space="preserve">
+    <value>系统或缓存运行时</value>
+  </data>
+  <data name="TheCatalogAddressMustBeAn" xml:space="preserve">
+    <value>目录地址必须是完整的 HTTPS 地址。</value>
+  </data>
+  <data name="TheCatalogMustBeServedOver" xml:space="preserve">
+    <value>目录必须通过 HTTPS 提供。只有 SHA-256 摘要匹配时才会安装扩展档案。</value>
+  </data>
+  <data name="TheCatalogRequestTimedOutCheck" xml:space="preserve">
+    <value>目录请求超时，请检查地址后重试。</value>
+  </data>
+  <data name="TheDefaultCatalogIsInUse" xml:space="preserve">
+    <value>已恢复默认目录。</value>
+  </data>
+  <data name="TheGameExitedBeforeItWas" xml:space="preserve">
+    <value>游戏在启动完成前退出。</value>
+  </data>
+  <data name="TheSamePreferenceIsReadBy" xml:space="preserve">
+    <value>游戏与启动器共用同一语言偏好，因此两者始终一致。</value>
+  </data>
+  <data name="ThisFolderDoesNotContainGame" xml:space="preserve">
+    <value>该目录中缺少 game-lib.jar 和 Rusted Warfare.exe。</value>
+  </data>
+  <data name="ThisInstallation" xml:space="preserve">
+    <value>当前安装</value>
+  </data>
+  <data name="ThisLauncherReplacesRWMLSSwing" xml:space="preserve">
+    <value>此启动器使用 WinUI 风格的 WPF 界面替代 RWML 的 Swing 窗口。它被安装为游戏可执行文件，Steam 直接启动它，并在游戏运行期间保持 Steam 会话。Java 版 RWML 引擎本身未做修改。</value>
+  </data>
+  <data name="UpdateVersions" xml:space="preserve">
+    <value>已安装 {0} → {1}</value>
+  </data>
+  <data name="UseDefault" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="Using" xml:space="preserve">
+    <value>正在使用 </value>
+  </data>
+  <data name="Wrapper" xml:space="preserve">
+    <value>包装器</value>
+  </data>
+  <data name="WrapperInfo" xml:space="preserve">
+    <value>软件版本 {0} · 引擎（game-lib.jar） {1} · {2}</value>
+  </data>
+</root>

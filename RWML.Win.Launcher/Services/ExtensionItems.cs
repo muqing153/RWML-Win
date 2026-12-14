@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.ComponentModel;
 using System.Windows;
 using Rwml.Win.Core.Extensions;
@@ -18,7 +19,6 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     private readonly string _description;
 
-    private readonly UiText _text;
 
     private bool _enabled;
 
@@ -26,28 +26,19 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     private string _problem;
 
-    public ExtensionItem(ExtensionEntry entry, int archiveCount, UiText text)
+    public ExtensionItem(ExtensionEntry entry, int archiveCount)
     {
         Entry = entry;
         ArchiveCount = archiveCount;
-        _text = text;
-        RemoveText = text.M("extensions.remove");
-        ChooseText = text.M("extensions.useVersion");
-        BuiltInText = text.M("extensions.builtin");
+        RemoveText = Strings.ExtensionsRemove;
+        ChooseText = Strings.ExtensionsUseVersion;
+        BuiltInText = Strings.ExtensionsBuiltin;
         _enabled = entry.Enabled;
-        _status = StatusOf(entry, archiveCount, text, _enabled);
+        _status = StatusOf(entry, archiveCount, _enabled);
         _problem = entry.Problem;
-        if (entry.BuiltIn && entry.Id is not null
-            && text.Messages.HasKey("extensions." + entry.Id + ".name"))
-        {
-            _name = text.M("extensions." + entry.Id + ".name");
-            _description = text.M("extensions." + entry.Id + ".description");
-        }
-        else
-        {
-            _name = entry.Name;
-            _description = entry.Description;
-        }
+        var isDefaultInterface = entry.Id == ExtensionLibrary.BuiltInId;
+        _name = isDefaultInterface ? Strings.ExtensionsIoGithubRwmlBuiltinName : entry.Name;
+        _description = isDefaultInterface ? Strings.ExtensionsIoGithubRwmlBuiltinDescription : entry.Description;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -90,7 +81,7 @@ public sealed class ExtensionItem : INotifyPropertyChanged
             OnPropertyChanged(nameof(Enabled));
         }
 
-        var status = StatusOf(Entry, ArchiveCount, _text, _enabled);
+        var status = StatusOf(Entry, ArchiveCount, _enabled);
         if (!string.Equals(_status, status, StringComparison.Ordinal))
         {
             _status = status;
@@ -124,42 +115,42 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     public Visibility VersionVisibility => CanChooseVersion ? Visibility.Visible : Visibility.Collapsed;
 
-    private static string StatusOf(ExtensionEntry entry, int archiveCount, UiText text, bool enabled)
+    private static string StatusOf(ExtensionEntry entry, int archiveCount, bool enabled)
     {
         if (!entry.Valid)
         {
-            return text.M("extensions.invalid");
+            return Strings.ExtensionsInvalid;
         }
 
         if (archiveCount > 1)
         {
             if (entry.VersionChoiceRequired)
             {
-                return text.M(enabled
-                    ? "extensions.versionPending"
-                    : "extensions.versionPendingDisabled");
+                return enabled
+                    ? Strings.ExtensionsVersionPending
+                    : Strings.ExtensionsVersionPendingDisabled;
             }
 
             if (entry.VersionSelected)
             {
-                return text.M(enabled
-                    ? "extensions.versionSelected"
-                    : "extensions.versionSelectedDisabled");
+                return enabled
+                    ? Strings.ExtensionsVersionSelected
+                    : Strings.ExtensionsVersionSelectedDisabled;
             }
 
-            return text.M(enabled
-                ? "extensions.versionInactive"
-                : "extensions.versionInactiveDisabled");
+            return enabled
+                ? Strings.ExtensionsVersionInactive
+                : Strings.ExtensionsVersionInactiveDisabled;
         }
 
-        return text.M(enabled ? "extensions.enabled" : "extensions.disabled");
+        return enabled ? Strings.ExtensionsEnabled : Strings.ExtensionsDisabled;
     }
 }
 
 /// <summary>One row of the remote catalog.</summary>
 public sealed class BrowseItem
 {
-    public BrowseItem(CatalogEntry entry, string? installedVersion, bool preview, UiText text,
+    public BrowseItem(CatalogEntry entry, string? installedVersion, bool preview,
         bool supported)
     {
         Entry = entry;
@@ -167,19 +158,19 @@ public sealed class BrowseItem
         IsPreview = preview;
         Supported = supported;
         ActionText = installedVersion is null
-            ? text.M("extensions.install")
+            ? Strings.ExtensionsInstall
             : ExtensionVersion.Compare(entry.Version, installedVersion) > 0
-                ? text.M("extensions.update")
-                : text.M("extensions.reinstall");
+                ? Strings.ExtensionsUpdate
+                : Strings.ExtensionsReinstall;
         InstalledText = installedVersion is null
-            ? text.M("extensions.notInstalled")
-            : text.M("extensions.installedVersion") + ": " + installedVersion;
-        PreviewText = text.M("extensions.downloadPreview").Replace("{0}", entry.Version);
+            ? Strings.ExtensionsNotInstalled
+            : Strings.ExtensionsInstalledVersion + ": " + installedVersion;
+        PreviewText = Strings.ExtensionsDownloadPreview.Replace("{0}", entry.Version);
         TagsText = entry.Tags.Count > 0 ? string.Join(" · ", entry.Tags) : string.Empty;
         DownloadsText = entry.Downloads > 0
-            ? text.M("extensions.downloads") + ": " + entry.Downloads.ToString("N0")
+            ? Strings.ExtensionsDownloads + ": " + entry.Downloads.ToString("N0")
             : string.Empty;
-        HomepageText = text.M("extensions.homepage");
+        HomepageText = Strings.ExtensionsHomepage;
         NotesText = entry.Notes;
         Summary = string.IsNullOrWhiteSpace(entry.Summary) ? entry.Description : entry.Summary;
     }

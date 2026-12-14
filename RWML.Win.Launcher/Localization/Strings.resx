@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="ANativeWindowsHostForRWML" xml:space="preserve">
+    <value>A native Windows host for RWML.</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="AvailableUpdates" xml:space="preserve">
+    <value>Available updates</value>
+  </data>
+  <data name="BundledWithTheGame" xml:space="preserve">
+    <value>bundled with the game</value>
+  </data>
+  <data name="CancelLaunch" xml:space="preserve">
+    <value>Cancel launch</value>
+  </data>
+  <data name="CatalogAddress" xml:space="preserve">
+    <value>Catalog address</value>
+  </data>
+  <data name="CatalogAddressSaved" xml:space="preserve">
+    <value>Catalog address saved.</value>
+  </data>
+  <data name="CatalogCache" xml:space="preserve">
+    <value>Catalog cache</value>
+  </data>
+  <data name="CatalogInfo" xml:space="preserve">
+    <value>{0} extensions · generated {1} · {2}</value>
+  </data>
+  <data name="ChangingTheFolderRestartsTheLauncher" xml:space="preserve">
+    <value>Changing the folder restarts the launcher. Extensions and saves stay where they are.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Choose folder…</value>
+  </data>
+  <data name="ChooseGameFolderAgain" xml:space="preserve">
+    <value>This folder does not contain game-lib.jar and Rusted Warfare.exe. Choose the game folder again.</value>
+  </data>
+  <data name="ChooseOneArchiveForEveryExtension" xml:space="preserve">
+    <value>Choose one archive for every extension that has several versions. The selection applies the next time the game starts.</value>
+  </data>
+  <data name="ChooseWhereTheCatalogComesFrom" xml:space="preserve">
+    <value>Choose where the catalog comes from, refresh it, and install updates in one place.</value>
+  </data>
+  <data name="ClearLog" xml:space="preserve">
+    <value>Clear log</value>
+  </data>
+  <data name="CloseTheGameToPlayAgain" xml:space="preserve">
+    <value>Close the game to play again.</value>
+  </data>
+  <data name="CommonCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CommonClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CommonError" xml:space="preserve">
+    <value>Operation failed</value>
+  </data>
+  <data name="CommonNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="CommonYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="CopyAll" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="Credits" xml:space="preserve">
+    <value>Credits</value>
+  </data>
+  <data name="DetectInstalledRuntimes" xml:space="preserve">
+    <value>Detect installed runtimes</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="DropJARExtensionsOrZIPExtension" xml:space="preserve">
+    <value>Drop JAR extensions or ZIP extension packs anywhere in the launcher to import them.</value>
+  </data>
+  <data name="EnabledCountSuffix" xml:space="preserve">
+    <value> enabled</value>
+  </data>
+  <data name="EngineReleases" xml:space="preserve">
+    <value>Engine releases</value>
+  </data>
+  <data name="EnterACatalogAddressFirst" xml:space="preserve">
+    <value>Enter a catalog address first.</value>
+  </data>
+  <data name="ExitTheGameBeforeSwitchingFolders" xml:space="preserve">
+    <value>Exit the game before switching folders.</value>
+  </data>
+  <data name="ExtensionChangesAreSavedTheNext" xml:space="preserve">
+    <value>Extension changes are saved. The next game process loads them.</value>
+  </data>
+  <data name="ExtensionRepository" xml:space="preserve">
+    <value>Extension repository</value>
+  </data>
+  <data name="ExtensionsArchiveFilter" xml:space="preserve">
+    <value>Extension archives (*.jar, *.zip)</value>
+  </data>
+  <data name="ExtensionsBrowseEmpty" xml:space="preserve">
+    <value>The repository has no matching extensions.</value>
+  </data>
+  <data name="ExtensionsBrowseLoading" xml:space="preserve">
+    <value>Loading the extension repository</value>
+  </data>
+  <data name="ExtensionsBrowseOffline" xml:space="preserve">
+    <value>The extension repository is unavailable: {0}</value>
+  </data>
+  <data name="ExtensionsBrowseRefresh" xml:space="preserve">
+    <value>Refresh catalog</value>
+  </data>
+  <data name="ExtensionsBrowseSearch" xml:space="preserve">
+    <value>Search the repository by name, tag or id</value>
+  </data>
+  <data name="ExtensionsBrowseTab" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="ExtensionsBuiltin" xml:space="preserve">
+    <value>Built-in</value>
+  </data>
+  <data name="ExtensionsChooseVersion" xml:space="preserve">
+    <value>Choose version</value>
+  </data>
+  <data name="ExtensionsChooseVersionRequired" xml:space="preserve">
+    <value>Choose a version for each conflicting extension before starting.</value>
+  </data>
+  <data name="ExtensionsConfirmPreview" xml:space="preserve">
+    <value>Download preview</value>
+  </data>
+  <data name="ExtensionsDisabled" xml:space="preserve">
+    <value>Disabled for next launch</value>
+  </data>
+  <data name="ExtensionsDownloadPreview" xml:space="preserve">
+    <value>Preview {0}</value>
+  </data>
+  <data name="ExtensionsDownloading" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="ExtensionsDownloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="ExtensionsEmpty" xml:space="preserve">
+    <value>No extensions found. Import an extension jar to get started.</value>
+  </data>
+  <data name="ExtensionsEnabled" xml:space="preserve">
+    <value>Enabled for next launch</value>
+  </data>
+  <data name="ExtensionsHomepage" xml:space="preserve">
+    <value>Homepage</value>
+  </data>
+  <data name="ExtensionsImport" xml:space="preserve">
+    <value>Import extension</value>
+  </data>
+  <data name="ExtensionsInstall" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="ExtensionsInstallDone" xml:space="preserve">
+    <value>Installed {0} {1}.</value>
+  </data>
+  <data name="ExtensionsInstallFailed" xml:space="preserve">
+    <value>Could not install {0}: {1}</value>
+  </data>
+  <data name="ExtensionsInstallPartial" xml:space="preserve">
+    <value>{0} archive(s) failed: {1}</value>
+  </data>
+  <data name="ExtensionsInstalledTab" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="ExtensionsInstalledVersion" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="ExtensionsInvalid" xml:space="preserve">
+    <value>Invalid archive</value>
+  </data>
+  <data name="ExtensionsIoGithubRwmlBuiltinDescription" xml:space="preserve">
+    <value>RWML default interface. A custom UI framework takes precedence.</value>
+  </data>
+  <data name="ExtensionsIoGithubRwmlBuiltinName" xml:space="preserve">
+    <value>RWML Interface</value>
+  </data>
+  <data name="ExtensionsJarFilter" xml:space="preserve">
+    <value>Extension jars (*.jar)</value>
+  </data>
+  <data name="ExtensionsNextLaunch" xml:space="preserve">
+    <value>Manage your installed extensions.</value>
+  </data>
+  <data name="ExtensionsNoUpdates" xml:space="preserve">
+    <value>All installed extensions are current.</value>
+  </data>
+  <data name="ExtensionsNotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="ExtensionsPackFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="ExtensionsPackSummary" xml:space="preserve">
+    <value>{0} imported · {1} skipped · {2} failed</value>
+  </data>
+  <data name="ExtensionsPackTitle" xml:space="preserve">
+    <value>Extension pack</value>
+  </data>
+  <data name="ExtensionsPreviewWarning" xml:space="preserve">
+    <value>{0} {1} is a preview. It may contain bugs or cause instability. Do you want to continue?</value>
+  </data>
+  <data name="ExtensionsPreview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="ExtensionsPreviewWarningTitle" xml:space="preserve">
+    <value>Download preview version?</value>
+  </data>
+  <data name="ExtensionsRefresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ExtensionsReinstall" xml:space="preserve">
+    <value>Reinstall</value>
+  </data>
+  <data name="ExtensionsRemove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="ExtensionsRemoveConfirm" xml:space="preserve">
+    <value>Remove {0}? The archive will be deleted; extension data will be kept.</value>
+  </data>
+  <data name="ExtensionsReplace" xml:space="preserve">
+    <value>Replace extension?</value>
+  </data>
+  <data name="ExtensionsReplaceConfirm" xml:space="preserve">
+    <value>An extension with this id is installed. Replace its archive?</value>
+  </data>
+  <data name="ExtensionsSearch" xml:space="preserve">
+    <value>Search by name or id</value>
+  </data>
+  <data name="ExtensionsTitle" xml:space="preserve">
+    <value>Extensions</value>
+  </data>
+  <data name="ExtensionsUpdate" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="ExtensionsUpdateAll" xml:space="preserve">
+    <value>Update all</value>
+  </data>
+  <data name="ExtensionsUpdateDone" xml:space="preserve">
+    <value>Updated {0} extension(s).</value>
+  </data>
+  <data name="ExtensionsUpdatesAvailable" xml:space="preserve">
+    <value>{0} extension(s) can be updated</value>
+  </data>
+  <data name="ExtensionsUseVersion" xml:space="preserve">
+    <value>Select this version</value>
+  </data>
+  <data name="ExtensionsVersionInactive" xml:space="preserve">
+    <value>Other version</value>
+  </data>
+  <data name="ExtensionsVersionInactiveDisabled" xml:space="preserve">
+    <value>Other version · disabled</value>
+  </data>
+  <data name="ExtensionsVersionPending" xml:space="preserve">
+    <value>Version selection required</value>
+  </data>
+  <data name="ExtensionsVersionPendingDisabled" xml:space="preserve">
+    <value>Choose a version · disabled</value>
+  </data>
+  <data name="ExtensionsVersionSelected" xml:space="preserve">
+    <value>Selected for next launch</value>
+  </data>
+  <data name="ExtensionsVersionSelectedDisabled" xml:space="preserve">
+    <value>Selected · disabled</value>
+  </data>
+  <data name="ExtensionsWorking" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="GameAlreadyRunning" xml:space="preserve">
+    <value>Game already running</value>
+  </data>
+  <data name="GameEntryInstalled" xml:space="preserve">
+    <value>game entry installed</value>
+  </data>
+  <data name="GameEntryNotInstalled" xml:space="preserve">
+    <value>not installed as game entry</value>
+  </data>
+  <data name="GameExitCode" xml:space="preserve">
+    <value>Game exited with code {0}</value>
+  </data>
+  <data name="GameFilesVerified" xml:space="preserve">
+    <value>Game files verified</value>
+  </data>
+  <data name="GameFolder" xml:space="preserve">
+    <value>Game folder</value>
+  </data>
+  <data name="GamePathLabel" xml:space="preserve">
+    <value>Game: </value>
+  </data>
+  <data name="GameReady" xml:space="preserve">
+    <value>Game ready</value>
+  </data>
+  <data name="GameRunning" xml:space="preserve">
+    <value>Game running</value>
+  </data>
+  <data name="GameVersionInfo" xml:space="preserve">
+    <value>RWML engine {0} · Windows launcher {1}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="InstallJava25" xml:space="preserve">
+    <value>Install Java 25</value>
+  </data>
+  <data name="InstallJava25NextToThe" xml:space="preserve">
+    <value>Install Java 25 next to the game</value>
+  </data>
+  <data name="Installation" xml:space="preserve">
+    <value>Installation</value>
+  </data>
+  <data name="InstallationDetails" xml:space="preserve">
+    <value>Game folder: {0}
+Engine (game-lib.jar): {1}
+Game entry: {2}
+Java: {3}</value>
+  </data>
+  <data name="Java25IsReady" xml:space="preserve">
+    <value>Java 25 is ready: </value>
+  </data>
+  <data name="Java25Missing" xml:space="preserve">
+    <value>Java 25 missing</value>
+  </data>
+  <data name="Java25WillBeDownloadedFrom" xml:space="preserve">
+    <value>Java 25 will be downloaded from Adoptium and installed under the game folder. Continue?</value>
+  </data>
+  <data name="Java25WillBePreparedOn" xml:space="preserve">
+    <value>Java 25 will be prepared on first launch.</value>
+  </data>
+  <data name="JavaNotFoundYet" xml:space="preserve">
+    <value>not found yet</value>
+  </data>
+  <data name="JavaNotFoundYetTheFirst" xml:space="preserve">
+    <value>Java: not found yet; the first game launch downloads a runtime.</value>
+  </data>
+  <data name="JavaPathLabel" xml:space="preserve">
+    <value>Java: </value>
+  </data>
+  <data name="JavaRuntime" xml:space="preserve">
+    <value>Java runtime</value>
+  </data>
+  <data name="JavaVersionLabel" xml:space="preserve">
+    <value>Java </value>
+  </data>
+  <data name="KeepTheLauncherOpenAfterThe" xml:space="preserve">
+    <value>Keep the launcher open after the game exits so you can play again.</value>
+  </data>
+  <data name="KeepTheLauncherOpenWhilePlaying" xml:space="preserve">
+    <value>Keep the launcher open while playing</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="LaunchCancelled" xml:space="preserve">
+    <value>Launch cancelled</value>
+  </data>
+  <data name="LaunchFailed" xml:space="preserve">
+    <value>Launch failed</value>
+  </data>
+  <data name="LaunchLog" xml:space="preserve">
+    <value>Launch log</value>
+  </data>
+  <data name="LauncherDiagnostics" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="LauncherFailed" xml:space="preserve">
+    <value>Startup failed. See the log.</value>
+  </data>
+  <data name="LauncherInstalled" xml:space="preserve">
+    <value>launcher installed</value>
+  </data>
+  <data name="LauncherIsNotTheGameEntry" xml:space="preserve">
+    <value>Launcher is not the game entry</value>
+  </data>
+  <data name="LauncherJvmHint" xml:space="preserve">
+    <value>Leave a field blank to use the default. Changes apply when you start the game.</value>
+  </data>
+  <data name="LauncherJvmInitialHeap" xml:space="preserve">
+    <value>Initial heap (-Xms), MiB</value>
+  </data>
+  <data name="LauncherJvmInvalid" xml:space="preserve">
+    <value>Enter positive whole numbers or leave fields blank. Initial heap cannot exceed maximum heap. Stack size must be at least 256 KiB.</value>
+  </data>
+  <data name="LauncherJvmMaxHeap" xml:space="preserve">
+    <value>Maximum heap (-Xmx), MiB</value>
+  </data>
+  <data name="LauncherJvmOptions" xml:space="preserve">
+    <value>Launch options</value>
+  </data>
+  <data name="LauncherJvmSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="LauncherJvmThreadStack" xml:space="preserve">
+    <value>Thread stack (-Xss), KiB</value>
+  </data>
+  <data name="LauncherLoading" xml:space="preserve">
+    <value>Preparing game</value>
+  </data>
+  <data name="LauncherLog" xml:space="preserve">
+    <value>Launcher log: </value>
+  </data>
+  <data name="LauncherPreferencesRuntimeAndPaths" xml:space="preserve">
+    <value>Launcher preferences, runtime and paths.</value>
+  </data>
+  <data name="LauncherReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="LauncherStart" xml:space="preserve">
+    <value>Start game</value>
+  </data>
+  <data name="LauncherSubtitle" xml:space="preserve">
+    <value>Manage extensions before starting.</value>
+  </data>
+  <data name="LauncherBrandName" xml:space="preserve">
+    <value>RWML Launcher</value>
+  </data>
+  <data name="LauncherTitle" xml:space="preserve">
+    <value>RWML-Win</value>
+  </data>
+  <data name="LinksOpenInYourDefaultBrowser" xml:space="preserve">
+    <value>Links open in your default browser.</value>
+  </data>
+  <data name="LoadingExtensions" xml:space="preserve">
+    <value>Loading extensions</value>
+  </data>
+  <data name="LoadingTheCatalogTimedOutTry" xml:space="preserve">
+    <value>Loading the catalog timed out. Try refreshing.</value>
+  </data>
+  <data name="NativeWindowsLauncher" xml:space="preserve">
+    <value>Native Windows launcher</value>
+  </data>
+  <data name="NoCatalogLoadedClickRefreshTo" xml:space="preserve">
+    <value>No catalog loaded. Click Refresh to download it.</value>
+  </data>
+  <data name="NoInstalledArchiveCanSatisfyThe" xml:space="preserve">
+    <value>No installed archive can satisfy the recorded version selection.</value>
+  </data>
+  <data name="NoInstalledArchivesCanSatisfyThe" xml:space="preserve">
+    <value>No installed archives can satisfy the recorded version selection.</value>
+  </data>
+  <data name="NoJava25RuntimeFoundYet" xml:space="preserve">
+    <value>No Java 25 runtime found yet.</value>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>not installed</value>
+  </data>
+  <data name="OpenDataFolder" xml:space="preserve">
+    <value>Open data folder</value>
+  </data>
+  <data name="OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="OpenGameFolder" xml:space="preserve">
+    <value>Open game folder</value>
+  </data>
+  <data name="OpenLog" xml:space="preserve">
+    <value>Open log</value>
+  </data>
+  <data name="OpenRuntimeFolder" xml:space="preserve">
+    <value>Open runtime folder</value>
+  </data>
+  <data name="OriginalExecutable" xml:space="preserve">
+    <value>original executable</value>
+  </data>
+  <data name="OriginalFiles" xml:space="preserve">
+    <value>original files</value>
+  </data>
+  <data name="Passed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="Pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Playing" xml:space="preserve">
+    <value>Playing</value>
+  </data>
+  <data name="PreparingJava" xml:space="preserve">
+    <value>Preparing Java</value>
+  </data>
+  <data name="PreparingJava25" xml:space="preserve">
+    <value>Preparing Java 25…</value>
+  </data>
+  <data name="ProjectLinks" xml:space="preserve">
+    <value>Project links</value>
+  </data>
+  <data name="RWMLForWindows" xml:space="preserve">
+    <value>RWML for Windows</value>
+  </data>
+  <data name="RWMLIsDevelopedByTheRWPP" xml:space="preserve">
+    <value>RWML is developed by the RWPP Team. Rusted Warfare belongs to Corroding Games. This wrapper replaces the game executable with a Windows launcher and never modifies the Java project.</value>
+  </data>
+  <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
+    <value>RWML needs Java 25. Installing it next to the game avoids a download on the next launch.</value>
+  </data>
+  <data name="RWMLOnGitHub" xml:space="preserve">
+    <value>RWML on GitHub</value>
+  </data>
+  <data name="RWMLREPOSITORYINDEXIsSetAnd" xml:space="preserve">
+    <value>RWML_REPOSITORY_INDEX is set and overrides this value for this session.</value>
+  </data>
+  <data name="ReadyToPlay" xml:space="preserve">
+    <value>Ready to play</value>
+  </data>
+  <data name="Repository" xml:space="preserve">
+    <value>Repository</value>
+  </data>
+  <data name="RetryCopy" xml:space="preserve">
+    <value>Retry copy</value>
+  </data>
+  <data name="RustedWarfare64ExeIsMissing" xml:space="preserve">
+    <value>Rusted Warfare - 64.exe is missing. Verify the game files.</value>
+  </data>
+  <data name="RustedWarfare64ExeWasNot" xml:space="preserve">
+    <value>Rusted Warfare - 64.exe was not found. Verify the game files in Steam.</value>
+  </data>
+  <data name="RustedWarfareIsAlreadyRunningClose" xml:space="preserve">
+    <value>Rusted Warfare is already running. Close it before starting another game.</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="SelectTheRustedWarfareGameFolder" xml:space="preserve">
+    <value>Select the Rusted Warfare game folder</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SoftwareVersion" xml:space="preserve">
+    <value>Software version </value>
+  </data>
+  <data name="StartingRWML" xml:space="preserve">
+    <value>Starting RWML</value>
+  </data>
+  <data name="StartingTheGameEngine" xml:space="preserve">
+    <value>Starting the game engine</value>
+  </data>
+  <data name="SteamEntryInstalled" xml:space="preserve">
+    <value>Steam entry installed</value>
+  </data>
+  <data name="SteamStartedThisLauncherAsThe" xml:space="preserve">
+    <value>Steam started this launcher as the game executable, so the folder cannot be changed now. Run RWML-Setup again to move the installation.</value>
+  </data>
+  <data name="StillNoJava25RuntimeInstall" xml:space="preserve">
+    <value>Still no Java 25 runtime. Install one or let the game download it.</value>
+  </data>
+  <data name="StillWaitingForTheGame" xml:space="preserve">
+    <value>Still waiting for the game…</value>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="SystemOrCachedRuntime" xml:space="preserve">
+    <value>system or cached runtime</value>
+  </data>
+  <data name="TheCatalogAddressMustBeAn" xml:space="preserve">
+    <value>The catalog address must be an absolute HTTPS URL.</value>
+  </data>
+  <data name="TheCatalogMustBeServedOver" xml:space="preserve">
+    <value>The catalog must be served over HTTPS. RWML downloads extension archives only when their SHA-256 digest matches.</value>
+  </data>
+  <data name="TheCatalogRequestTimedOutCheck" xml:space="preserve">
+    <value>The catalog request timed out. Check the address and try again.</value>
+  </data>
+  <data name="TheDefaultCatalogIsInUse" xml:space="preserve">
+    <value>The default catalog is in use.</value>
+  </data>
+  <data name="TheGameExitedBeforeItWas" xml:space="preserve">
+    <value>The game exited before it was ready.</value>
+  </data>
+  <data name="TheSamePreferenceIsReadBy" xml:space="preserve">
+    <value>The same preference is read by the game, so the launcher and RWML always agree.</value>
+  </data>
+  <data name="ThisFolderDoesNotContainGame" xml:space="preserve">
+    <value>This folder does not contain game-lib.jar and Rusted Warfare.exe.</value>
+  </data>
+  <data name="ThisInstallation" xml:space="preserve">
+    <value>This installation</value>
+  </data>
+  <data name="ThisLauncherReplacesRWMLSSwing" xml:space="preserve">
+    <value>This launcher replaces RWML's Swing window with a WinUI-style WPF interface. It is installed as the game executable, so Steam starts it directly and it keeps the Steam session while the game runs. The Java RWML engine itself is unchanged.</value>
+  </data>
+  <data name="UpdateVersions" xml:space="preserve">
+    <value>Installed {0} → {1}</value>
+  </data>
+  <data name="UseDefault" xml:space="preserve">
+    <value>Use default</value>
+  </data>
+  <data name="Using" xml:space="preserve">
+    <value>Using </value>
+  </data>
+  <data name="Wrapper" xml:space="preserve">
+    <value>Wrapper</value>
+  </data>
+  <data name="WrapperInfo" xml:space="preserve">
+    <value>Software {0} · engine (game-lib.jar) {1} · {2}</value>
+  </data>
+</root>

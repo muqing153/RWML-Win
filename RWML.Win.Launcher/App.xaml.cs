@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -11,6 +12,32 @@ namespace Rwml.Win.Launcher;
 public partial class App : Application
 {
     private LauncherSession? _session;
+    private EventWaitHandle? _activation;
+    private RegisteredWaitHandle? _listener;
+
+    private bool AcquireInstance()
+    {
+        // Folder changes spawn the replacement just before this instance exits.
+        if (int.TryParse(Environment.GetEnvironmentVariable("RWML_RESTART_PARENT"), out var pid))
+        {
+            Environment.SetEnvironmentVariable("RWML_RESTART_PARENT", null);
+            try
+            {
+                using var parent = System.Diagnostics.Process.GetProcessById(pid);
+                parent.WaitForExit(5000);
+            }
+            catch (ArgumentException) { } // Already exited.
+        }
+
+        _activation = new EventWaitHandle(false, EventResetMode.AutoReset,
+            @"Local\RWML.Win.Launcher.Activate.v1", out var first);
+        if (!first)
+        {
+            _activation.Set();
+            return false;
+        }
+        return true;
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -21,6 +48,11 @@ public partial class App : Application
 
         try
         {
+            if (!AcquireInstance())
+            {
+                Shutdown(0);
+                return;
+            }
             _session = LauncherSession.Create(e.Args);
 
             if (_session.NoLauncherMode)
@@ -39,6 +71,14 @@ public partial class App : Application
             var window = new MainWindow(_session);
             MainWindow = window;
             window.Show();
+            _listener = ThreadPool.RegisterWaitForSingleObject(_activation!, (_, _) =>
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (Dispatcher.HasShutdownStarted) return;
+                    if (!window.IsVisible) window.Show();
+                    if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                    window.Activate();
+                }), null, Timeout.Infinite, false);
         }
         catch (OperationCanceledException)
         {
@@ -73,12 +113,14 @@ public partial class App : Application
     {
         _session?.Dispose();
         _session = null;
+        _listener?.Unregister(null);
+        _activation?.Dispose();
         base.OnExit(e);
     }
 
     private void ShowError(Window? owner, string message)
     {
-        var close = _session?.Text.M("common.close") ?? "关闭";
+        var close = Strings.CommonClose;
         try
         {
             FluentDialogs.ShowInfo(owner, "RWML", message, close);

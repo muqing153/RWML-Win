@@ -1,27 +1,44 @@
+// ============================================================
+// 文件：RWML.Win.Core/Game/GameLocator.cs
+// 职责：在无需用户先指定路径的情况下自动查找并校验 Rusted Warfare 安装目录（Steam 库、卸载注册表、常见路径），并给出应运行的可执行文件。
+// ============================================================
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace Rwml.Win.Core.Game;
 
 /// <summary>
-/// Finds Rusted Warfare installations without asking the user first. This mirrors the installer
-/// that ships with RWML: Steam libraries, uninstall registry entries and the usual folders.
+/// 在无需用户先指定路径的情况下查找 Rusted Warfare 安装目录。做法与随 RWML 分发的安装器一致：
+/// 遍历 Steam 库、卸载注册表项以及常见目录。
 /// </summary>
 public static partial class GameLocator
 {
+    /// <summary>游戏安装目录的固定文件夹名。</summary>
     public const string FolderName = "Rusted Warfare";
+
+    /// <summary>64 位原生启动器的可执行文件名。</summary>
     public const string MaximumExecutable = "Rusted Warfare - 64.exe";
+
+    /// <summary>32 位原生启动器的可执行文件名。</summary>
     public const string Executable = "Rusted Warfare.exe";
+
+    /// <summary>游戏引擎 jar 的固定文件名。</summary>
     public const string JarName = "game-lib.jar";
 
-    /// <summary>Backup of the 32-bit native launcher created when the wrapper replaces it.</summary>
+    /// <summary>包装器替换 32 位原生启动器时创建的备份文件名。</summary>
     public const string ExecutableBackup = Executable + ".rwml-original";
 
-    /// <summary>Backup of the 64-bit native launcher created when the wrapper replaces it.</summary>
+    /// <summary>包装器替换 64 位原生启动器时创建的备份文件名。</summary>
     public const string MaximumExecutableBackup = MaximumExecutable + ".rwml-original";
 
+    /// <summary>路径比较统一采用的不区分大小写比较方式。</summary>
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
+    /// <summary>
+    /// 汇总所有可能的游戏目录候选（Steam 各库、卸载注册表项、常见路径），
+    /// 结果已去重但尚未验证是否为完整安装。
+    /// </summary>
+    /// <returns>候选游戏目录列表。</returns>
     public static IReadOnlyList<string> Candidates()
     {
         var found = new List<string>();
@@ -47,7 +64,8 @@ public static partial class GameLocator
         return found;
     }
 
-    /// <summary>Returns the first directory that looks like a complete installation.</summary>
+    /// <summary>返回第一个看起来是完整安装的目录。</summary>
+    /// <returns>检测到的游戏目录，未找到则为 <c>null</c>。</returns>
     public static string? Detect()
     {
         foreach (var candidate in Candidates())
@@ -61,7 +79,9 @@ public static partial class GameLocator
         return null;
     }
 
-    /// <summary>A directory qualifies when the engine jar and a game executable are both present.</summary>
+    /// <summary>当目录同时包含引擎 jar 与任一游戏可执行文件时，即视为合格目录。</summary>
+    /// <param name="path">待检查的目录路径。</param>
+    /// <returns>是否为游戏目录。</returns>
     public static bool IsGameDirectory(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
@@ -75,6 +95,11 @@ public static partial class GameLocator
         return hasJar && hasExecutable;
     }
 
+    /// <summary>
+    /// 校验目录是否为完整可用的安装：要求 jar、可执行文件以及 <c>libs/</c> 下的关键库均非空存在，
+    /// 缺失时抛 <see cref="InvalidOperationException"/> 并列出问题项。
+    /// </summary>
+    /// <param name="path">游戏目录路径。</param>
     public static void VerifyInstallation(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
@@ -118,12 +143,13 @@ public static partial class GameLocator
     }
 
     /// <summary>
-    /// The executable the wrapper actually runs. When the wrapper replaced the native launchers the
-    /// originals live next to them as <c>.rwml-original</c>; running the wrapper again would loop,
-    /// so the 64-bit backup is preferred, then the untouched 64-bit launcher, then the 32-bit
-    /// backup. The 32-bit launcher alone cannot run Java 25, so it is never chosen on its own.
-    /// A missing backup yields an error instead of a recursive launch.
+    /// 包装器实际要运行的可执行文件。当包装器替换了原生启动器后，原始文件以 <c>.rwml-original</c>
+    /// 形式存在于其旁；若再次运行包装器会形成递归，因此优先使用 64 位备份，其次未被替换的 64 位启动器，
+    /// 最后才是 32 位备份。单独的 32 位启动器无法运行 Java 25，故绝不单独选用。
+    /// 备份缺失时返回 <c>null</c> 而非造成递归启动。
     /// </summary>
+    /// <param name="directory">游戏目录。</param>
+    /// <returns>应运行的可执行文件路径，无法确定时为 <c>null</c>。</returns>
     public static string? PreferredExecutable(string directory)
     {
         var original = Path.Combine(directory, MaximumExecutableBackup);
@@ -142,9 +168,11 @@ public static partial class GameLocator
         return File.Exists(backup32) ? backup32 : null;
     }
 
+    /// <summary>判断路径是否为存在且长度大于 0 的文件。</summary>
     private static bool NonEmptyFile(string path) =>
         File.Exists(path) && new FileInfo(path).Length > 0;
 
+    /// <summary>从注册表与常见安装位置收集所有 Steam 根目录。</summary>
     private static IEnumerable<string> SteamRoots()
     {
         var roots = new List<string>();
@@ -167,6 +195,7 @@ public static partial class GameLocator
         return roots;
     }
 
+    /// <summary>规范化并去重地添加一个根目录（不区分大小写）。</summary>
     private static void AddRoot(List<string> roots, string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
@@ -181,12 +210,14 @@ public static partial class GameLocator
         }
     }
 
+    /// <summary>解析 <c>libraryfolders.vdf</c>，列出该 Steam 根下的所有游戏库目录。</summary>
     private static IEnumerable<string> Libraries(string steamRoot)
     {
         var libraries = new List<string> { steamRoot };
         var manifest = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
         if (File.Exists(manifest))
         {
+            // VDF 中路径以双反斜杠转义，读取后需还原为单反斜杠。
             var text = File.ReadAllText(manifest);
             foreach (Match match in LibraryPath().Matches(text))
             {
@@ -202,6 +233,7 @@ public static partial class GameLocator
         return libraries;
     }
 
+    /// <summary>扫描卸载注册表项，找出卸载信息中显示名匹配游戏的安装目录。</summary>
     private static IEnumerable<string> UninstallLocations()
     {
         var locations = new List<string>();
@@ -246,6 +278,7 @@ public static partial class GameLocator
         return locations;
     }
 
+    /// <summary>生成 Program Files 下的常见 Steam 默认安装路径。</summary>
     private static IEnumerable<string> CommonPaths()
     {
         var bases = new[]
@@ -262,6 +295,7 @@ public static partial class GameLocator
         }
     }
 
+    /// <summary>安全读取注册表字符串值，键不存在或不可访问时返回 <c>null</c>。</summary>
     private static string? ReadValue(RegistryKey hive, string keyPath, string name)
     {
         try
@@ -275,6 +309,7 @@ public static partial class GameLocator
         }
     }
 
+    /// <summary>规范化斜杠并去重地添加候选路径（不区分大小写）。</summary>
     private static void Add(List<string> target, string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -289,6 +324,7 @@ public static partial class GameLocator
         }
     }
 
+    /// <summary>用于从 <c>libraryfolders.vdf</c> 中提取 <c>"path"</c> 字段的正则。</summary>
     [GeneratedRegex("\"path\"\\s+\"(?<path>[^\"]+)\"", RegexOptions.CultureInvariant)]
     private static partial Regex LibraryPath();
 }

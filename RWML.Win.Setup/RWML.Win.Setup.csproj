@@ -45,6 +45,7 @@
   <ItemGroup>
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.cs" />
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.xaml" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.resx" />
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\*.csproj" />
     <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\bin\**" />
     <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\obj\**" />

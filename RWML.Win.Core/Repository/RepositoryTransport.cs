@@ -1,3 +1,8 @@
+// ============================================================
+// 文件：RWML.Win.Core/Repository/RepositoryTransport.cs
+// 职责：为目录客户端提供仅限 HTTPS 的 GET 传输层，逐跳校验重定向并为每次读取施加超时。
+// ============================================================
+
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -5,16 +10,19 @@ using System.Net.Sockets;
 namespace Rwml.Win.Core.Repository;
 
 /// <summary>
-/// HTTPS GET transport used by the catalog client. Redirects are followed one hop at a time so
-/// every target is checked against the same HTTPS-only rules.
+/// 目录客户端使用的 HTTPS GET 传输层。重定向被逐跳手动跟随，
+/// 以便对每一个跳转目标复用同一套“仅允许 HTTPS”的校验规则。
 /// </summary>
 internal sealed class RepositoryTransport : IDisposable
 {
+    /// <summary>请求时发送的 User-Agent 标识。</summary>
     public const string UserAgent = "RWML-Extension-Browser/1.0";
+    /// <summary>允许跟随的最大重定向次数，超过即报错。</summary>
     public const int MaxRedirects = 5;
 
     private readonly HttpClient _client;
 
+    /// <summary>创建传输层：关闭自动重定向与自动解压，并注册优先 IPv4 的连接回调。</summary>
     public RepositoryTransport()
     {
         var handler = new SocketsHttpHandler

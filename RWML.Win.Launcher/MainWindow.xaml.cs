@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,20 +31,34 @@ public partial class MainWindow : FluentWindow
 
     public LauncherSession Session => _session;
 
-    public UiText Text => _session.Text;
+
+    public bool GameActive => _pages.GetValueOrDefault("launch") is LaunchPage { IsActive: true };
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_pages.GetValueOrDefault("launch") is LaunchPage { IsRunning: true })
+        {
+            e.Cancel = true;
+            Hide();
+        }
+    }
 
     public void RefreshUi()
     {
         var current = _current;
         ApplyLanguage();
         // Language changes rebuild page labels; drop cached instances so they pick up the new text.
+        // Preserve the live process, cancellation controls and progress when changing languages.
+        var active = GameActive ? _pages["launch"] : null;
         _pages.Clear();
+        if (active is not null) _pages["launch"] = active;
         ShowPage(current);
     }
 
     public void Navigate(string key) => ShowPage(key);
 
-    private string[] GetJarFiles(DragEventArgs e)
+    private string[] GetExtensionArchives(DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop))
         {
@@ -59,48 +74,49 @@ public partial class MainWindow : FluentWindow
             return [];
         }
 
-        var jars = paths.Where(path => path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+        var archives = paths.Where(path => path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
+                                           || path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        if (jars.Length > 0)
+        if (archives.Length > 0)
         {
             e.Effects = DragDropEffects.Copy;
         }
 
-        return jars;
+        return archives;
     }
 
-    private void PreviewFileDrag(object sender, DragEventArgs e) => GetJarFiles(e);
+    private void PreviewFileDrag(object sender, DragEventArgs e) => GetExtensionArchives(e);
 
     private async void DropFiles(object sender, DragEventArgs e)
     {
-        var jars = GetJarFiles(e);
-        if (jars.Length == 0)
+        var archives = GetExtensionArchives(e);
+        if (archives.Length == 0)
         {
             return;
         }
 
         ShowPage("extensions");
-        await ((ExtensionsPage)PageHost.Content).ImportFilesAsync(jars);
+        await ((ExtensionsPage)PageHost.Content).ImportFilesAsync(archives);
     }
 
     private void ApplyLanguage()
     {
-        var text = _session.Text;
-        var title = _session.Messages.Text("launcher.title");
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
+        var title = Strings.LauncherTitle;
         Title = title;
         WindowTitleBar.Title = title;
-        BrandTitle.Text = title;
-        BrandSubtitle.Text = text.T("Native Windows launcher", "( •̀ ω •́ )✧");
+        BrandTitle.Text = Strings.LauncherBrandName;
+        BrandSubtitle.Text = Strings.NativeWindowsLauncher;
         SidebarGame.Text = Path.GetFileName(_session.GameDirectory);
         SidebarGame.ToolTip = _session.GameDirectory;
         SidebarVersion.Text = "RWML Win " + _session.WrapperVersion;
 
         NavPanel.Children.Clear();
-        AddNav("launch", SymbolRegular.Play24, text.T("Play", "启动游戏"));
-        AddNav("extensions", SymbolRegular.PuzzleCube24, text.M("extensions.title"));
-        AddNav("repository", SymbolRegular.ArrowDownload24, text.T("Repository", "扩展仓库"));
-        AddNav("settings", SymbolRegular.Settings24, text.T("Settings", "设置"));
-        AddNav("about", SymbolRegular.Info24, text.T("About", "关于"));
+        AddNav("launch", SymbolRegular.Play24, Strings.Play);
+        AddNav("extensions", SymbolRegular.PuzzleCube24, Strings.ExtensionsTitle);
+        AddNav("repository", SymbolRegular.ArrowDownload24, Strings.Repository);
+        AddNav("settings", SymbolRegular.Settings24, Strings.Settings);
+        AddNav("about", SymbolRegular.Info24, Strings.About);
     }
 
     private void AddNav(string key, SymbolRegular symbol, string label)

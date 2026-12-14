@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -16,16 +17,27 @@ public partial class LaunchPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
-    private readonly UiText _text;
+    private readonly ExtensionLoadHistory _history;
+    private readonly System.Windows.Threading.DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _busy;
+    internal bool IsActive => _busy;
+    internal bool IsRunning { get; private set; }
+    private LaunchMonitor? _activeLaunch;
+    private bool _cancelled;
+    private CancellationTokenSource? _preparation;
     private bool _loaded;
 
     public LaunchPage(LauncherSession session, MainWindow window)
     {
         _session = session;
         _window = window;
-        _text = session.Text;
+        _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
         InitializeComponent();
+        _logTimer.Tick += (_, _) =>
+        {
+            if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
+                UpdateLog(_activeLaunch.RecentLog);
+        };
         ApplyLabels();
         LoadJvm();
         RefreshAll();
@@ -34,19 +46,9 @@ public partial class LaunchPage : UserControl
 
     private void ApplyLabels()
     {
-        PageTitle.Text = _text.T("Ready to play", "准备开始");
-        PageSubtitle.Text = _text.M("launcher.subtitle");
-        StartButton.Content = _text.M("launcher.start");
-        ChooseVersionButton.Content = _text.M("extensions.chooseVersion");
-        JvmTitle.Text = _text.M("launcher.jvmOptions");
-        JvmHint.Text = _text.M("launcher.jvmHint");
-        MaxHeapLabel.Text = _text.M("launcher.jvmMaxHeap");
-        InitialHeapLabel.Text = _text.M("launcher.jvmInitialHeap");
-        StackLabel.Text = _text.M("launcher.jvmThreadStack");
-        SaveJvmButton.Content = _text.M("launcher.jvmSave");
-        PathsTitle.Text = _text.T("Installation", "安装位置");
-        OpenFolderButton.Content = _text.T("Open game folder", "打开游戏目录");
-        OpenLogButton.Content = _text.T("Open log", "查看日志");
+        CopyLogButton.Content = Strings.CopyAll;
+        PageTitle.Text = Strings.ReadyToPlay;
+        StartButton.Content = Strings.LauncherStart;
     }
 
     private void LoadJvm()
@@ -69,6 +71,7 @@ public partial class LaunchPage : UserControl
     {
         if (_loaded)
         {
+            if (!_busy) RefreshAll();
             return;
         }
 
@@ -85,77 +88,88 @@ public partial class LaunchPage : UserControl
         var java = _session.FindJavaHome();
         var feature = JavaRuntime.VersionOf(java);
         var entries = SafeEntries();
-        var enabled = entries.Count(entry => entry.Valid && entry.Enabled);
-        var disabled = entries.Count(entry => entry.Valid && !entry.Enabled);
-        var broken = entries.Count(entry => !entry.Valid);
-
         BadgePanel.Children.Clear();
-        AddBadge(_text.T("Game files verified", "游戏文件已验证"),
+        AddBadge(Strings.GameFilesVerified,
             _session.HasGameExecutable ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
         AddBadge(java is not null
                 ? "Java " + feature
-                : _text.T("Java 25 missing", "Java 25 未安装"),
+                : Strings.Java25Missing,
             java is not null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
-        AddBadge(_text.T(enabled + " enabled", enabled + " 个已启用"), null);
-        if (disabled > 0 || broken > 0)
+        var statuses = entries.Select(entry => (Entry: entry, State: _history.State(entry))).ToArray();
+        var enabled = entries.Count(ExtensionLoadHistory.Enabled);
+        var failed = statuses.Any(item => item.State == LoadState.Failed);
+        var passed = enabled > 0 && statuses.Count(item => item.State == LoadState.Passed) == enabled;
+        var state = failed ? LoadState.Failed : passed ? LoadState.Passed : LoadState.Unknown;
+        var badge = AddBadge($"{entries.Count}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(state));
+        if (entries.Count > 0)
         {
-            AddBadge(_text.T(disabled + " disabled",
-                    disabled + " 个已禁用") + (broken > 0
-                    ? " · " + broken + _text.T(" failed", " 个失败")
-                    : string.Empty),
-                broken > 0 ? "SystemFillColorCautionBrush" : null);
+            var details = new StackPanel();
+            foreach (var (entry, status) in statuses.OrderByDescending(item => item.State))
+            {
+                var label = status switch
+                {
+                    LoadState.Failed => Strings.Failed,
+                    LoadState.Passed => Strings.Passed,
+                    _ => ExtensionLoadHistory.Enabled(entry) ? Strings.Pending : Strings.Disabled,
+                };
+                var name = entry.FileName.Length == 0 ? entry.Name : entry.FileName;
+                var row = new TextBlock
+                {
+                    Text = $"{label}  {name}",
+                    MaxWidth = 480,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 2, 0, 2),
+                };
+                if (StatusBrush(status) is string brush) row.SetResourceReference(TextBlock.ForegroundProperty, brush);
+                details.Children.Add(row);
+            }
+            badge.ToolTip = details;
         }
 
         AddBadge(_session.IsEntryInstalled()
-                ? _text.T("Steam entry installed", "Steam 入口已接管")
-                : _text.T("Launcher is not the game entry", "启动器未接管游戏入口"),
+                ? Strings.SteamEntryInstalled
+                : Strings.LauncherIsNotTheGameEntry,
             _session.IsEntryInstalled() ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
 
         var engine = string.IsNullOrEmpty(_session.InstalledVersion)
             ? (GameInstaller.IsRwmlJar(_session.GameJar)
                 ? JarVersion.ReadOrUnknown(_session.GameJar)
-                : _text.T("original files", "原版文件"))
+                : Strings.OriginalFiles)
             : _session.InstalledVersion;
-        GameMeta.Text = _text.T("RWML engine " + engine + " · Windows launcher " + _session.WrapperVersion,
-            "RWML 引擎 " + engine + " · Windows 启动器 " + _session.WrapperVersion);
+        GameMeta.Text = string.Format(Strings.GameVersionInfo, engine, _session.WrapperVersion);
 
-        GamePathText.Text = _text.T("Game: ", "游戏目录：") + _session.GameDirectory;
+        GamePathText.Text = Strings.GamePathLabel + _session.GameDirectory;
         JavaPathText.Text = java is not null
-            ? _text.T("Java: ", "Java：") + java
-            : _text.T("Java: not found yet; the first game launch downloads a runtime.",
-                "Java：尚未找到，首次启动游戏时会自动下载运行时。");
+            ? Strings.JavaPathLabel + java
+            : Strings.JavaNotFoundYetTheFirst;
 
         var pending = _session.Library.VersionSelectionRequired;
         var changed = _session.Library.RestartRequired;
         if (pending)
         {
             NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = _text.M("extensions.chooseVersionRequired");
+            NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
             ChooseVersionButton.Visibility = Visibility.Visible;
-            StartHint.Text = _text.M("extensions.chooseVersionRequired");
+            StartHint.Text = Strings.ExtensionsChooseVersionRequired;
         }
         else if (changed)
         {
             NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = _text.T(
-                "Extension changes are saved. The next game process loads them.",
-                "扩展变更已保存，下次游戏进程启动时生效。");
+            NoticeText.Text = Strings.ExtensionChangesAreSavedTheNext;
             ChooseVersionButton.Visibility = Visibility.Collapsed;
-            StartHint.Text = _text.M("launcher.ready");
+            StartHint.Text = Strings.LauncherReady;
         }
         else
         {
             NoticeBorder.Visibility = Visibility.Collapsed;
             StartHint.Text = java is not null
-                ? _text.M("launcher.ready")
-                : _text.T("Java 25 will be prepared on first launch.",
-                    "首次启动时将准备 Java 25。");
+                ? Strings.LauncherReady
+                : Strings.Java25WillBePreparedOn;
         }
 
         if (!_session.HasGameExecutable)
         {
-            StartHint.Text = _text.T("Rusted Warfare - 64.exe is missing. Verify the game files.",
-                "缺少 Rusted Warfare - 64.exe，请在 Steam 中验证游戏文件。");
+            StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
         }
 
         StartButton.IsEnabled = !_busy && _session.HasGameExecutable;
@@ -174,7 +188,14 @@ public partial class LaunchPage : UserControl
         }
     }
 
-    private void AddBadge(string label, string? brushKey)
+    private static string? StatusBrush(LoadState state) => state switch
+    {
+        LoadState.Passed => "SystemFillColorSuccessBrush",
+        LoadState.Failed => "SystemFillColorCriticalBrush",
+        _ => null,
+    };
+
+    private Border AddBadge(string label, string? brushKey)
     {
         var content = new StackPanel
         {
@@ -203,17 +224,33 @@ public partial class LaunchPage : UserControl
         content.Children.Add(dot);
         content.Children.Add(text);
 
-        BadgePanel.Children.Add(new Border
-        {
-            Style = (Style)FindResource("Pill"),
-            Child = content,
-        });
+        var badge = new Border { Style = (Style)FindResource("Pill"), Child = content };
+        BadgePanel.Children.Add(badge);
+        return badge;
     }
 
     private async void StartClick(object sender, RoutedEventArgs e)
     {
+        if (IsRunning) return;
         if (_busy)
         {
+            if (_activeLaunch is null)
+            {
+                _preparation?.Cancel();
+                StartButton.IsEnabled = false;
+                return;
+            }
+            if (_activeLaunch.Process.HasExited) return;
+            try
+            {
+                _activeLaunch.Process.Kill(entireProcessTree: true);
+                _cancelled = true;
+                StartButton.IsEnabled = false;
+            }
+            catch (Exception failure)
+            {
+                ShowError(failure.Message);
+            }
             return;
         }
 
@@ -230,34 +267,59 @@ public partial class LaunchPage : UserControl
 
         if (!_session.HasGameExecutable)
         {
-            ShowError(_text.T("Rusted Warfare - 64.exe was not found. Verify the game files in Steam.",
-                "找不到 Rusted Warfare - 64.exe，请在 Steam 中验证游戏文件。"));
+            ShowError(Strings.RustedWarfare64ExeWasNot);
             return;
         }
 
 
+        var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
+        LaunchLog.Clear();
+        LogExpander.IsExpanded = false;
+        CopyLogButton.Content = Strings.CopyAll;
+        using var preparation = new CancellationTokenSource();
+        _preparation = preparation;
         _busy = true;
-        StartButton.IsEnabled = false;
+        _cancelled = false;
+        StartButton.Content = Strings.CancelLaunch;
+        LoadingPanel.Visibility = Visibility.Visible;
         ProgressBar.Visibility = Visibility.Visible;
+        ProgressBar.Value = 0;
         ProgressBar.IsIndeterminate = true;
-        ProgressText.Visibility = Visibility.Visible;
-        ProgressText.Text = _text.M("launcher.loading");
-        StartHint.Text = _text.M("launcher.loading");
+        ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        ProgressText.Text = Strings.LauncherLoading;
+        PercentText.Text = "";
+        StageTitle.Text = Strings.PreparingJava;
+        StartHint.Text = Strings.LauncherLoading;
 
-        GameProcessJob? job = null;
         try
         {
-            job = GameProcessJob.Create(_session.Log);
-            var monitor = LaunchService.StartGame(_session.GameDirectory,
-                _session.ForwardedArguments, _session.Log);
+            using var job = GameProcessJob.Create(_session.Log);
+            var javaProgress = new Progress<JavaProgress>(update =>
+            {
+                if (_preparation != preparation || _activeLaunch is not null) return;
+                ProgressText.Text = update.Stage;
+                ProgressBar.IsIndeterminate = update.Total <= 0;
+                ProgressBar.Value = update.Percent;
+                PercentText.Text = update.Total > 0 ? update.Percent + "%" : "";
+            });
+            using var monitor = await LaunchService.StartGameAsync(_session.GameDirectory,
+                _session.ForwardedArguments, _session.Log, javaProgress, preparation.Token);
+            ProgressBar.Value = 0;
+            ProgressBar.IsIndeterminate = true;
+            PercentText.Text = "";
+            StageTitle.Text = Strings.StartingRWML;
+            ProgressText.Text = Strings.LauncherLoading;
+            _activeLaunch = monitor;
+            _logTimer.Start();
             job?.Assign(monitor.Process, _session.Log);
-            _session.Log("Game started. PID " + monitor.Process.Id);
-
-            monitor.ProgressChanged += progress =>
-                Dispatcher.BeginInvoke(() => OnStagingProgress(progress));
+            monitor.ProgressChanged += progress => Dispatcher.BeginInvoke(() =>
+            {
+                if (_activeLaunch == monitor && !_cancelled && !IsRunning) OnStagingProgress(progress);
+            });
             monitor.LineRead += line =>
             {
                 if (line.StartsWith("[rwml]", StringComparison.Ordinal)
+                    || line.StartsWith("[rwml:1]", StringComparison.Ordinal)
                     || line.StartsWith("[builtin]", StringComparison.Ordinal))
                 {
                     _session.Log(line);
@@ -265,71 +327,87 @@ public partial class LaunchPage : UserControl
             };
 
             var outcome = await monitor.WaitForStagingAsync();
+            while (outcome.TimedOut && !_cancelled)
+            {
+                ProgressBar.IsIndeterminate = true;
+                ProgressText.Text = Strings.StillWaitingForTheGame;
+                outcome = await monitor.WaitForStagingAsync();
+            }
+
+            if (_cancelled)
+            {
+                await monitor.Completion;
+                LoadingPanel.Visibility = Visibility.Collapsed;
+                StartHint.Text = Strings.LaunchCancelled;
+                return;
+            }
+
+            _logTimer.Stop();
+            _history.Record(snapshot, monitor.LoadedIds, outcome.Problems, outcome.Completed);
+            RefreshAll();
             if (outcome.Problems.Count > 0)
             {
-                // Keep the launcher open so the failure is readable. Shutting down as soon as the
-                // game exits made the window flash and close, which looked like a crash.
-                ShowStagingProblems(outcome);
-                StartButton.IsEnabled = _session.HasGameExecutable;
-                StartHint.Text = _text.M("launcher.failed");
-                _busy = false;
-                _ = monitor.Completion.ContinueWith(_ =>
-                {
-                    monitor.Dispose();
-                    job?.Dispose();
-                }, TaskScheduler.Default);
+                ShowLaunchFailure(string.Join(Environment.NewLine, outcome.Problems));
                 return;
             }
 
             if (outcome.Exited && !outcome.Completed)
             {
-                _busy = false;
-                ProgressBar.Visibility = Visibility.Collapsed;
-                ProgressText.Visibility = Visibility.Visible;
-                ProgressText.Text = _text.T(
-                    "The game exited before extensions finished loading.",
-                    "游戏在扩展加载完成前退出。")
-                    + (outcome.ExitCode is int code ? " (" + code + ")" : string.Empty);
-                StartButton.IsEnabled = _session.HasGameExecutable;
-                StartHint.Text = _text.M("launcher.failed");
-                ShowError(ProgressText.Text);
-                return;
+                throw new InvalidOperationException(Strings.TheGameExitedBeforeItWas + (outcome.ExitCode is int code ? " (" + code + ")" : ""));
             }
 
-            if (outcome.TimedOut)
-            {
-                // RWML is still staging or instantiating; keep the window visible rather than
-                // pretending the game is ready.
-                ProgressBar.IsIndeterminate = true;
-                ProgressText.Text = _text.T("Still loading extensions…", "仍在加载扩展…");
-                StartButton.IsEnabled = false;
-                _busy = false;
-                var lateCode = await monitor.Completion;
-                monitor.Dispose();
-                job?.Dispose();
-                Application.Current.Shutdown(lateCode);
-                return;
-            }
+            IsRunning = true;
+            LoadingPanel.Visibility = Visibility.Collapsed;
+            StartButton.IsEnabled = false;
+            StartButton.Content = Strings.GameRunning;
+            StartHint.Text = Strings.CloseTheGameToPlayAgain;
+            PageTitle.Text = Strings.Playing;
+            var keepOpen = LauncherSettings.Load().KeepLauncherOpen;
+            if (!keepOpen) _window.Hide();
 
-            // Extensions loaded. Hide the launcher, but keep this process alive and draining the
-            // redirected console pipe until the game exits; closing it earlier would break the
-            // game's stdout writes.
-            _window.Hide();
             var exitCode = await monitor.Completion;
-            monitor.Dispose();
-            job?.Dispose();
-            Application.Current.Shutdown(exitCode);
+            IsRunning = false;
+            if (exitCode != 0)
+            {
+                if (!_window.IsVisible) _window.Show();
+                ApplyLabels();
+                ShowLaunchFailure(string.Format(Strings.GameExitCode, exitCode));
+                return;
+            }
+            if (!_window.IsVisible)
+            {
+                Application.Current.Shutdown(exitCode);
+                return;
+            }
+
+            ApplyLabels();
+            RefreshAll();
+        }
+        catch (GameAlreadyRunningException)
+        {
+            LoadingPanel.Visibility = Visibility.Collapsed;
+            StartHint.Text = Strings.GameAlreadyRunning;
+            ShowError(Strings.RustedWarfareIsAlreadyRunningClose);
+        }
+        catch (OperationCanceledException) when (preparation.IsCancellationRequested)
+        {
+            LoadingPanel.Visibility = Visibility.Collapsed;
+            StartHint.Text = Strings.LaunchCancelled;
         }
         catch (Exception failure)
         {
-            job?.Dispose();
             _session.Log("Launch failed: " + failure);
+            ShowLaunchFailure(failure.ToString());
+        }
+        finally
+        {
+            IsRunning = false;
+            _logTimer.Stop();
+            _preparation = null;
+            _activeLaunch = null;
             _busy = false;
-            ProgressBar.Visibility = Visibility.Collapsed;
-            ProgressText.Visibility = Visibility.Collapsed;
-            StartHint.Text = _text.M("launcher.failed");
+            StartButton.Content = Strings.LauncherStart;
             StartButton.IsEnabled = _session.HasGameExecutable;
-            ShowError(failure.Message);
         }
     }
 
@@ -343,36 +421,60 @@ public partial class LaunchPage : UserControl
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = false;
         ProgressBar.Value = Math.Max(ProgressBar.Value, progress.Percent);
-        ProgressText.Visibility = Visibility.Visible;
-        ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        ProgressText.Text = progress.Percent + "%  " + progress.Message;
-        StartHint.Text = progress.Percent + "%";
-    }
-
-    private void ShowStagingProblems(StagingOutcome outcome)
-    {
-        var specific = outcome.Problems
-            .Where(problem => !IsGenericFailure(problem))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        if (specific.Length == 0)
+        StageTitle.Text = progress.Stage switch
         {
-            specific = outcome.Problems.Distinct(StringComparer.Ordinal).ToArray();
-        }
-
-        ProgressBar.Visibility = Visibility.Collapsed;
-        ProgressText.Visibility = Visibility.Visible;
-        ProgressText.SetResourceReference(TextBlock.ForegroundProperty,
-            "SystemFillColorCriticalBrush");
-        ProgressText.Text = _text.T("Extension loading failed:", "扩展加载失败：")
-            + Environment.NewLine
-            + string.Join(Environment.NewLine, specific.Select(problem => "· " + problem));
+            "extensions" => Strings.LoadingExtensions,
+            "engine" => Strings.StartingTheGameEngine,
+            "ready" => Strings.GameReady,
+            _ => Strings.LauncherLoading,
+        };
+        PercentText.Text = ProgressBar.Value + "%";
+        ProgressText.Text = progress.Message;
     }
 
-    private static bool IsGenericFailure(string problem) =>
-        problem.StartsWith("The RWML launcher failed.", StringComparison.OrdinalIgnoreCase)
-        || problem.StartsWith("The RWML launcher could not prepare", StringComparison.OrdinalIgnoreCase);
+    private void UpdateLog(string text)
+    {
+        if (LaunchLog.Text == text) return;
+        CopyLogButton.Content = Strings.CopyAll;
+        var follow = LaunchLog.VerticalOffset + LaunchLog.ViewportHeight >= LaunchLog.ExtentHeight - 2;
+        var offset = LaunchLog.VerticalOffset;
+        var horizontal = LaunchLog.HorizontalOffset;
+        LaunchLog.Text = text;
+        if (follow) LaunchLog.ScrollToEnd();
+        else LaunchLog.ScrollToVerticalOffset(offset);
+        LaunchLog.ScrollToHorizontalOffset(horizontal);
+    }
 
+    private void ShowLaunchFailure(string detail)
+    {
+        _logTimer.Stop();
+        LoadingPanel.Visibility = Visibility.Visible;
+        ProgressBar.Visibility = Visibility.Collapsed;
+        PercentText.Text = "";
+        StartHint.Text = Strings.LauncherFailed;
+        StageTitle.Text = Strings.LaunchFailed;
+        ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
+        ProgressText.Text = detail.Split(['\r', '\n'], 2)[0];
+        var log = _activeLaunch?.RecentLog;
+        LaunchLog.Text = string.IsNullOrEmpty(log) ? detail : detail + Environment.NewLine + Environment.NewLine + log;
+        LogExpander.IsExpanded = true;
+        CopyLogButton.Content = Strings.CopyAll;
+        LaunchLog.ScrollToHome();
+    }
+
+    private void CopyLogClick(object sender, RoutedEventArgs e)
+    {
+        if (LaunchLog.Text.Length == 0) return;
+        try
+        {
+            Clipboard.SetText(LaunchLog.Text);
+            CopyLogButton.Content = Strings.Copied;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            CopyLogButton.Content = Strings.RetryCopy;
+        }
+    }
 
     private bool ResolveVersions()
     {
@@ -387,12 +489,11 @@ public partial class LaunchPage : UserControl
                 return true;
             }
 
-            ShowError(_text.T("No installed archives can satisfy the recorded version selection.",
-                "已安装的扩展档案无法满足当前版本选择。"));
+            ShowError(Strings.NoInstalledArchivesCanSatisfyThe);
             return false;
         }
 
-        var dialog = new VersionDialog(groups, _text, _window);
+        var dialog = new VersionDialog(groups, _window);
         if (dialog.ShowDialog() != true)
         {
             return false;
@@ -432,7 +533,7 @@ public partial class LaunchPage : UserControl
             settings.Save(Path.Combine(_session.DataDirectory, JvmSettings.FileName));
             if (notify)
             {
-                JvmStatus.Text = _text.T("Saved", "已保存");
+                JvmStatus.Text = Strings.Saved;
                 _session.Log("Saved JVM options.");
             }
 
@@ -441,7 +542,7 @@ public partial class LaunchPage : UserControl
         catch (Exception failure) when (failure is FormatException or OverflowException
             or ArgumentException)
         {
-            ShowError(_text.M("launcher.jvmInvalid"));
+            ShowError(Strings.LauncherJvmInvalid);
             return false;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
@@ -456,12 +557,15 @@ public partial class LaunchPage : UserControl
 
     private void OpenLogClick(object sender, RoutedEventArgs e)
     {
-        if (!File.Exists(_session.LogPath))
+        try
         {
-            File.WriteAllText(_session.LogPath, string.Empty);
+            _session.EnsureLogExists();
+            Open(_session.LogPath);
         }
-
-        Open(_session.LogPath);
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            ShowError(failure.Message);
+        }
     }
 
     private void Open(string target)
@@ -481,5 +585,5 @@ public partial class LaunchPage : UserControl
     }
 
     private void ShowError(string message) =>
-        FluentDialogs.ShowInfo(_window, _text.M("common.error"), message, _text.M("common.close"));
+        FluentDialogs.ShowInfo(_window, Strings.CommonError, message, Strings.CommonClose);
 }

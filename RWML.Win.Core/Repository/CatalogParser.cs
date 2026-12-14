@@ -1,10 +1,20 @@
+// ============================================================
+// 文件：RWML.Win.Core/Repository/CatalogParser.cs
+// 职责：把仓储返回的目录 JSON 解析为模型对象，兼容多种字段别名并把相对地址解析为绝对地址。
+// ============================================================
+
 using Rwml.Win.Core.Versions;
 
 namespace Rwml.Win.Core.Repository;
 
-/// <summary>Converts a catalog JSON document into <see cref="Catalog"/>.</summary>
+/// <summary>把目录 JSON 文档转换为 <see cref="Catalog"/> 模型。</summary>
 public static class CatalogParser
 {
+    /// <summary>解析目录 JSON，构建包含正式条目与预览条目的目录对象。</summary>
+    /// <param name="json">目录文档的 JSON 文本。</param>
+    /// <param name="source">目录文档自身地址，用于把相对下载地址解析为绝对地址。</param>
+    /// <returns>解析得到的 <see cref="Catalog"/>。</returns>
+    /// <exception cref="RepositoryException">JSON 非法、根节点不是对象或解析过程中出错时抛出。</exception>
     public static Catalog Parse(string json, Uri? source)
     {
         object? root;

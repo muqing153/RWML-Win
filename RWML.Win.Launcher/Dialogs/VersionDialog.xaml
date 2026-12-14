@@ -2,7 +2,8 @@
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 Title="RWML"
+                 xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
+                 Title="{x:Static loc:Strings.ExtensionsChooseVersion}"
                  Width="640"
                  MaxHeight="660"
                  SizeToContent="Height"
@@ -19,11 +20,11 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar x:Name="Bar" Grid.Row="0"
+        <ui:TitleBar Grid.Row="0" Title="{x:Static loc:Strings.ExtensionsChooseVersion}"
                      ShowMinimize="False" ShowMaximize="False" ShowClose="False" />
 
         <StackPanel Grid.Row="1" Margin="24,6,24,0">
-            <TextBlock x:Name="IntroText"
+            <TextBlock Text="{x:Static loc:Strings.ChooseOneArchiveForEveryExtension}"
                        Style="{StaticResource Muted}"
                        Margin="0,0,0,14" />
             <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
@@ -35,13 +36,13 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="24,20,24,20">
-            <ui:Button x:Name="CancelButton"
-                    Content="Cancel"
+            <ui:Button Content="{x:Static loc:Strings.CommonCancel}"
                     MinWidth="92"
                     Padding="14,7"
                     IsCancel="True"
                     Click="CancelClick" />
             <ui:Button x:Name="AcceptButton"
+                    Content="{x:Static loc:Strings.ExtensionsUseVersion}"
                     MinWidth="120"
                     Padding="14,7"
                     Margin="10,0,0,0"

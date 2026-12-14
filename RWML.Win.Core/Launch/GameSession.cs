@@ -9,21 +9,17 @@ namespace Rwml.Win.Core.Launch;
 public static class GameSession
 {
     /// <summary>
-    /// Starts the game and blocks until it exits. Returns the game's exit code.
+    /// Starts the game and waits for it to exit. Returns the game's exit code.
     /// </summary>
-    public static int Run(string gameDirectory, IEnumerable<string>? forwarded,
+    public static async Task<int> RunAsync(string gameDirectory, IEnumerable<string>? forwarded,
         Action<string>? log = null)
     {
-        var plan = LaunchService.CreatePlan(gameDirectory, forwarded);
-        var info = LaunchService.BuildStartInfo(plan);
-        log?.Invoke("Launching: " + LaunchService.Describe(info));
-
         using var job = GameProcessJob.Create(log);
-        using var monitor = LaunchMonitor.Start(info, log);
+        using var monitor = await LaunchService.StartGameAsync(gameDirectory, forwarded, log);
         job?.Assign(monitor.Process, log);
         log?.Invoke("Game process started. PID " + monitor.Process.Id);
 
-        var exitCode = monitor.Completion.GetAwaiter().GetResult();
+        var exitCode = await monitor.Completion;
         log?.Invoke("Game process exited with code " + exitCode + ".");
         return exitCode;
     }

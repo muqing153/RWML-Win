@@ -1,3 +1,7 @@
+// ============================================================
+// 文件：RWML.Win.Core/Extensions/ExtensionStateStore.cs
+// 职责：持久化扩展的启用/禁用状态、选中的归档标识与资源包选择，格式与 RWML 保持互通。
+// ============================================================
 using Rwml.Win.Core.Properties;
 
 namespace Rwml.Win.Core.Extensions;

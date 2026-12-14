@@ -1,3 +1,4 @@
+using Rwml.Win.Launcher.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Rwml.Win.Launcher.Services;
@@ -13,24 +14,13 @@ namespace Rwml.Win.Launcher.Dialogs;
 public partial class VersionDialog : FluentWindow
 {
     private readonly IReadOnlyList<VersionGroup> _groups;
-    private readonly UiText _text;
     private readonly Dictionary<string, List<RadioButton>> _buttons = new(StringComparer.Ordinal);
 
-    public VersionDialog(IReadOnlyList<VersionGroup> groups, UiText text, Window? owner)
+    public VersionDialog(IReadOnlyList<VersionGroup> groups, Window? owner)
     {
         InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
         _groups = groups;
-        _text = text;
-
-        var title = text.M("extensions.chooseVersion");
-        Title = title;
-        Bar.Title = title;
-        IntroText.Text = text.T(
-            "Choose one archive for every extension that has several versions. "
-            + "The selection applies the next time the game starts.",
-            "为存在多个版本的扩展各选择一个档案。选择将在下次启动游戏时生效。");
-        AcceptButton.Content = text.M("extensions.useVersion");
-        CancelButton.Content = text.M("common.cancel");
 
         if (owner is not null)
         {

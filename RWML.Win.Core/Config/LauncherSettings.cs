@@ -10,6 +10,8 @@ public sealed class LauncherSettings
 {
     private const string Key = "gameDirectory";
 
+    public bool KeepLauncherOpen { get; set; }
+
     public string? GameDirectory { get; set; }
 
     public static string FilePath
@@ -33,7 +35,9 @@ public sealed class LauncherSettings
         {
             if (File.Exists(FilePath))
             {
-                result.GameDirectory = JavaProperties.LoadFile(FilePath).Get(Key);
+                var values = JavaProperties.LoadFile(FilePath);
+                result.GameDirectory = values.Get(Key);
+                result.KeepLauncherOpen = bool.TryParse(values.Get("keepLauncherOpen"), out var keep) && keep;
             }
         }
         catch (IOException)
@@ -47,6 +51,7 @@ public sealed class LauncherSettings
     public void Save()
     {
         var values = new JavaProperties();
+        values.Set("keepLauncherOpen", KeepLauncherOpen ? "true" : "false");
         if (!string.IsNullOrWhiteSpace(GameDirectory))
         {
             values.Set(Key, GameDirectory);

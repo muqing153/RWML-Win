@@ -1,3 +1,7 @@
+// ============================================================
+// 文件：RWML.Win.Core/Extensions/ExtensionSelection.cs
+// 职责：计算一次加载计划，确定启用列表、框架界面、资源包、被排除项及不兼容原因。
+// ============================================================
 namespace Rwml.Win.Core.Extensions;
 
 /// <summary>Load plan shared by the launcher, resource packs and dependency ordering.</summary>

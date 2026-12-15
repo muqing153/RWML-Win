@@ -99,9 +99,6 @@
   <data name="ExitTheGameBeforeSwitchingFolders" xml:space="preserve">
     <value>Exit the game before switching folders.</value>
   </data>
-  <data name="ExtensionChangesAreSavedTheNext" xml:space="preserve">
-    <value>Extension changes apply on the next launch.</value>
-  </data>
   <data name="ExtensionRepository" xml:space="preserve">
     <value>Extension repository</value>
   </data>

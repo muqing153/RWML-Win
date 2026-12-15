@@ -20,7 +20,7 @@ public sealed class LauncherSession : IDisposable
 
     private LauncherSession(string gameDirectory, string? explicitDirectory,
         bool sessionMode, bool managerMode, bool noLauncherMode,
-        IReadOnlyList<string> forwarded)
+        IReadOnlyList<string> forwarded, string[] startupArchives)
     {
         GameDirectory = gameDirectory;
         DataDirectory = Path.Combine(gameDirectory, "data");
@@ -29,6 +29,7 @@ public sealed class LauncherSession : IDisposable
         ManagerMode = managerMode;
         NoLauncherMode = noLauncherMode;
         ForwardedArguments = forwarded;
+        StartupArchives = startupArchives;
 
         Directory.CreateDirectory(DataDirectory);
         LanguagePreference = new LanguagePreference(DataDirectory);
@@ -90,6 +91,8 @@ public sealed class LauncherSession : IDisposable
 
     public IReadOnlyList<string> ForwardedArguments { get; }
 
+    public string[] StartupArchives { get; }
+
     internal LanguagePreference LanguagePreference { get; }
 
 
@@ -123,9 +126,19 @@ public sealed class LauncherSession : IDisposable
         var gameDirectory = ResolveGameDirectory(explicitDirectory, executable);
         var forwarded = LaunchService.ForwardedArguments(arguments);
         var sessionMode = SteamLaunched(arguments) && !managerMode;
+        // Explorer passes absolute file paths when files are dropped onto the executable.
+        // Require an archive-only invocation so paths used as game option values stay intact.
+        var startupArchives = !sessionMode && !noLauncherMode && forwarded.All(path =>
+            Path.IsPathFullyQualified(path) && IsExtensionArchive(path))
+            ? forwarded.ToArray()
+            : [];
         return new LauncherSession(gameDirectory, explicitDirectory, sessionMode,
-            managerMode, noLauncherMode, forwarded);
+            managerMode, noLauncherMode, startupArchives.Length == 0 ? forwarded : [], startupArchives);
     }
+
+    internal static bool IsExtensionArchive(string path) =>
+        path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Steam sets <c>SteamClientLaunch=1</c> (and <c>SteamGameId</c>) in the environment of the

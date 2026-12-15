@@ -96,18 +96,11 @@ public partial class LaunchPage : UserControl
 
         StartHint.Text = string.Empty;
         var pending = _session.Library.VersionSelectionRequired;
-        var changed = _session.Library.RestartRequired;
         if (pending)
         {
             NoticeBorder.Visibility = Visibility.Visible;
             NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
             ChooseVersionButton.Visibility = Visibility.Visible;
-        }
-        else if (changed)
-        {
-            NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = Strings.ExtensionChangesAreSavedTheNext;
-            ChooseVersionButton.Visibility = Visibility.Collapsed;
         }
         else
         {

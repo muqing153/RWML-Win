@@ -178,9 +178,7 @@ public partial class MainWindow : FluentWindow
             return [];
         }
 
-        var archives = paths.Where(path => path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
-                                           || path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
+        var archives = paths.Where(LauncherSession.IsExtensionArchive).ToArray();
         if (archives.Length > 0)
         {
             e.Effects = DragDropEffects.Copy;
@@ -199,8 +197,13 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
+        await ImportExtensionArchivesAsync(archives);
+    }
+
+    internal Task ImportExtensionArchivesAsync(string[] archives)
+    {
         ShowPage("extensions");
-        await ((ExtensionsPage)PageHost.Content).ImportFilesAsync(archives);
+        return ((ExtensionsPage)PageHost.Content).ImportFilesAsync(archives);
     }
 
     private void ApplyLanguage()

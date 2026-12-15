@@ -39,7 +39,7 @@ public partial class App : Application
         return true;
     }
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -79,6 +79,11 @@ public partial class App : Application
                     if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                     window.Activate();
                 }), null, Timeout.Infinite, false);
+
+            if (_session.StartupArchives.Length > 0)
+            {
+                await window.ImportExtensionArchivesAsync(_session.StartupArchives);
+            }
         }
         catch (OperationCanceledException)
         {

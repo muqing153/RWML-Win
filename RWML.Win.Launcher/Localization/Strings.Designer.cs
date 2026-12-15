@@ -348,15 +348,6 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Extension changes apply on the next launch..
-        /// </summary>
-        public static string ExtensionChangesAreSavedTheNext {
-            get {
-                return ResourceManager.GetString("ExtensionChangesAreSavedTheNext", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Extension repository.
         /// </summary>
         public static string ExtensionRepository {

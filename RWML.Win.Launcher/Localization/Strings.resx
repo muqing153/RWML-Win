@@ -40,7 +40,7 @@
     <value>Changing the folder restarts the launcher. Extensions and saves stay where they are.</value>
   </data>
   <data name="ChooseFolder" xml:space="preserve">
-    <value>Choose folder…</value>
+    <value>Choose folder</value>
   </data>
   <data name="ChooseGameFolderAgain" xml:space="preserve">
     <value>This folder does not contain game-lib.jar and Rusted Warfare.exe. Choose the game folder again.</value>
@@ -529,7 +529,7 @@ Java: {3}</value>
     <value>Still no Java 25 runtime. Install one or let the game download it.</value>
   </data>
   <data name="StillWaitingForTheGame" xml:space="preserve">
-    <value>Still waiting for the game…</value>
+    <value>Still waiting for the game</value>
   </data>
   <data name="SystemDefault" xml:space="preserve">
     <value>System default</value>

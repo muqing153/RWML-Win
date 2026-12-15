@@ -40,7 +40,7 @@
     <value>更改目录将重启启动器。扩展与存档保持原位置不变。</value>
   </data>
   <data name="ChooseFolder" xml:space="preserve">
-    <value>选择目录…</value>
+    <value>选择目录</value>
   </data>
   <data name="ChooseGameFolderAgain" xml:space="preserve">
     <value>该目录中缺少 game-lib.jar 或 Rusted Warfare.exe，请重新选择。</value>
@@ -529,7 +529,7 @@ Java：{3}</value>
     <value>仍未找到 Java 25 运行时。请安装，或让游戏自动下载。</value>
   </data>
   <data name="StillWaitingForTheGame" xml:space="preserve">
-    <value>仍在等待游戏启动…</value>
+    <value>仍在等待游戏启动</value>
   </data>
   <data name="SystemDefault" xml:space="preserve">
     <value>系统默认</value>

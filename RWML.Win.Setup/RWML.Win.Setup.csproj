@@ -41,14 +41,19 @@
          instead of an exe that only complains about a missing payload. -->
   </ItemGroup>
 
-  <!-- Track launcher sources so a changed launcher invalidates the cached payload. -->
+  <!-- Track launcher sources and shared metadata so changes invalidate the cached payload. -->
   <ItemGroup>
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.cs" />
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.xaml" />
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.resx" />
     <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\*.csproj" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\**\*.cs" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\*.csproj" />
+    <LauncherSource Include="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
     <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\bin\**" />
     <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\obj\**" />
+    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\bin\**" />
+    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\obj\**" />
   </ItemGroup>
 
   <!-- The archive is embedded unconditionally; PackLauncherPayload guarantees it exists before

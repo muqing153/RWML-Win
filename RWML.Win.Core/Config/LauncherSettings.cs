@@ -2,15 +2,22 @@ using Rwml.Win.Core.Properties;
 
 namespace Rwml.Win.Core.Config;
 
+public enum LauncherTheme { System, Light, Dark }
+
+public enum LauncherBackdrop { Auto, Mica, Acrylic, MicaAlt, Solid }
+
 /// <summary>
-/// Per-user launcher preferences. The game directory normally comes from the wrapper location;
-/// this file only remembers a manual override when the user picks another folder.
+/// Per-user launcher preferences, including a possible game directory override.
 /// </summary>
 public sealed class LauncherSettings
 {
     private const string Key = "gameDirectory";
 
     public bool KeepLauncherOpen { get; set; }
+
+    public LauncherTheme Theme { get; set; }
+
+    public LauncherBackdrop Backdrop { get; set; }
 
     public string? GameDirectory { get; set; }
 
@@ -38,6 +45,10 @@ public sealed class LauncherSettings
                 var values = JavaProperties.LoadFile(FilePath);
                 result.GameDirectory = values.Get(Key);
                 result.KeepLauncherOpen = bool.TryParse(values.Get("keepLauncherOpen"), out var keep) && keep;
+                if (Enum.TryParse<LauncherTheme>(values.Get("theme"), true, out var theme) && Enum.IsDefined(theme))
+                    result.Theme = theme;
+                if (Enum.TryParse<LauncherBackdrop>(values.Get("backdrop"), true, out var backdrop) && Enum.IsDefined(backdrop))
+                    result.Backdrop = backdrop;
             }
         }
         catch (IOException)
@@ -52,6 +63,8 @@ public sealed class LauncherSettings
     {
         var values = new JavaProperties();
         values.Set("keepLauncherOpen", KeepLauncherOpen ? "true" : "false");
+        values.Set("theme", Theme.ToString());
+        values.Set("backdrop", Backdrop.ToString());
         if (!string.IsNullOrWhiteSpace(GameDirectory))
         {
             values.Set(Key, GameDirectory);

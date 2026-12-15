@@ -71,7 +71,8 @@ public partial class LaunchPage : UserControl
     {
         if (_loaded)
         {
-            if (!_busy) RefreshAll();
+            if (_busy) RefreshBadges(SafeEntries(), _session.FindJavaHome());
+            else RefreshAll();
             return;
         }
 
@@ -86,24 +87,57 @@ public partial class LaunchPage : UserControl
     private void RefreshAll()
     {
         var java = _session.FindJavaHome();
-        var feature = JavaRuntime.VersionOf(java);
-        var entries = SafeEntries();
+        RefreshBadges(SafeEntries(), java);
+
+        GamePathText.Text = Strings.GamePathLabel + _session.GameDirectory;
+        JavaPathText.Text = java is not null
+            ? Strings.JavaPathLabel + java
+            : Strings.Java25Missing;
+
+        StartHint.Text = string.Empty;
+        var pending = _session.Library.VersionSelectionRequired;
+        var changed = _session.Library.RestartRequired;
+        if (pending)
+        {
+            NoticeBorder.Visibility = Visibility.Visible;
+            NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
+            ChooseVersionButton.Visibility = Visibility.Visible;
+        }
+        else if (changed)
+        {
+            NoticeBorder.Visibility = Visibility.Visible;
+            NoticeText.Text = Strings.ExtensionChangesAreSavedTheNext;
+            ChooseVersionButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            NoticeBorder.Visibility = Visibility.Collapsed;
+        }
+
+        if (!_session.HasGameExecutable)
+        {
+            StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
+        }
+
+        StartButton.IsEnabled = !_busy && _session.HasGameExecutable;
+    }
+
+    private void RefreshBadges(IReadOnlyList<ExtensionEntry> entries, string? java)
+    {
         BadgePanel.Children.Clear();
         AddBadge(Strings.GameFilesVerified,
             _session.HasGameExecutable ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
-        AddBadge(java is not null
-                ? "Java " + feature
-                : Strings.Java25Missing,
+        AddBadge(java is not null ? "Java " + JavaRuntime.VersionOf(java) : Strings.Java25Missing,
             java is not null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
-        var statuses = entries.Select(entry => (Entry: entry, State: _history.State(entry))).ToArray();
+
+        var snapshot = entries.Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
+        var outcome = _history.ResultFor(ConfigurationKey(snapshot));
         var enabled = entries.Count(ExtensionLoadHistory.Enabled);
-        var failed = statuses.Any(item => item.State == LoadState.Failed);
-        var passed = enabled > 0 && statuses.Count(item => item.State == LoadState.Passed) == enabled;
-        var state = failed ? LoadState.Failed : passed ? LoadState.Passed : LoadState.Unknown;
-        var badge = AddBadge($"{entries.Count}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(state));
+        var badge = AddBadge($"{entries.Count}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(outcome));
         if (entries.Count > 0)
         {
             var details = new StackPanel();
+            var statuses = entries.Select(entry => (Entry: entry, State: _history.State(entry)));
             foreach (var (entry, status) in statuses.OrderByDescending(item => item.State))
             {
                 var label = status switch
@@ -126,53 +160,25 @@ public partial class LaunchPage : UserControl
             badge.ToolTip = details;
         }
 
-        AddBadge(_session.IsEntryInstalled()
-                ? Strings.SteamEntryInstalled
-                : Strings.LauncherIsNotTheGameEntry,
-            _session.IsEntryInstalled() ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+        var entryInstalled = _session.IsEntryInstalled();
+        AddBadge(entryInstalled ? Strings.SteamEntryInstalled : Strings.LauncherIsNotTheGameEntry,
+            entryInstalled ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+    }
 
-        var engine = string.IsNullOrEmpty(_session.InstalledVersion)
-            ? (GameInstaller.IsRwmlJar(_session.GameJar)
-                ? JarVersion.ReadOrUnknown(_session.GameJar)
-                : Strings.OriginalFiles)
-            : _session.InstalledVersion;
-        GameMeta.Text = string.Format(Strings.GameVersionInfo, engine, _session.WrapperVersion);
-
-        GamePathText.Text = Strings.GamePathLabel + _session.GameDirectory;
-        JavaPathText.Text = java is not null
-            ? Strings.JavaPathLabel + java
-            : Strings.JavaNotFoundYetTheFirst;
-
-        var pending = _session.Library.VersionSelectionRequired;
-        var changed = _session.Library.RestartRequired;
-        if (pending)
+    private string ConfigurationKey(IEnumerable<(ExtensionEntry Entry, string Key)> snapshot)
+    {
+        IReadOnlyList<string> options;
+        try
         {
-            NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
-            ChooseVersionButton.Visibility = Visibility.Visible;
-            StartHint.Text = Strings.ExtensionsChooseVersionRequired;
+            options = JvmSettings.Load(Path.Combine(_session.DataDirectory, JvmSettings.FileName)).Options();
         }
-        else if (changed)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = Strings.ExtensionChangesAreSavedTheNext;
-            ChooseVersionButton.Visibility = Visibility.Collapsed;
-            StartHint.Text = Strings.LauncherReady;
-        }
-        else
-        {
-            NoticeBorder.Visibility = Visibility.Collapsed;
-            StartHint.Text = java is not null
-                ? Strings.LauncherReady
-                : Strings.Java25WillBePreparedOn;
+            options = ["unreadable"];
         }
 
-        if (!_session.HasGameExecutable)
-        {
-            StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
-        }
-
-        StartButton.IsEnabled = !_busy && _session.HasGameExecutable;
+        return ExtensionLoadHistory.ConfigurationKey(snapshot, _session.GameJar,
+            _session.Library.State.SelectedResourcePack(), options);
     }
 
     private IReadOnlyList<Rwml.Win.Core.Extensions.ExtensionEntry> SafeEntries()
@@ -273,6 +279,14 @@ public partial class LaunchPage : UserControl
 
 
         var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
+        var configuration = ConfigurationKey(snapshot);
+        void RecordResult(LoadState result)
+        {
+            _history.Record(configuration, result, snapshot,
+                _activeLaunch?.LoadedIds ?? [], _activeLaunch?.Problems ?? []);
+            RefreshBadges(SafeEntries(), _session.FindJavaHome());
+        }
+
         LaunchLog.Clear();
         LogExpander.IsExpanded = false;
         CopyLogButton.Content = Strings.CopyAll;
@@ -289,7 +303,7 @@ public partial class LaunchPage : UserControl
         ProgressText.Text = Strings.LauncherLoading;
         PercentText.Text = "";
         StageTitle.Text = Strings.PreparingJava;
-        StartHint.Text = Strings.LauncherLoading;
+        StartHint.Text = string.Empty;
 
         try
         {
@@ -343,10 +357,9 @@ public partial class LaunchPage : UserControl
             }
 
             _logTimer.Stop();
-            _history.Record(snapshot, monitor.LoadedIds, outcome.Problems, outcome.Completed);
-            RefreshAll();
             if (outcome.Problems.Count > 0)
             {
+                RecordResult(LoadState.Failed);
                 ShowLaunchFailure(string.Join(Environment.NewLine, outcome.Problems));
                 return;
             }
@@ -355,12 +368,16 @@ public partial class LaunchPage : UserControl
             {
                 throw new InvalidOperationException(Strings.TheGameExitedBeforeItWas + (outcome.ExitCode is int code ? " (" + code + ")" : ""));
             }
+            if (outcome.ExitCode is int startupExitCode && startupExitCode != 0)
+            {
+                throw new InvalidOperationException(string.Format(Strings.GameExitCode, startupExitCode));
+            }
 
+            RecordResult(LoadState.Passed);
             IsRunning = true;
             LoadingPanel.Visibility = Visibility.Collapsed;
             StartButton.IsEnabled = false;
             StartButton.Content = Strings.GameRunning;
-            StartHint.Text = Strings.CloseTheGameToPlayAgain;
             PageTitle.Text = Strings.Playing;
             var keepOpen = LauncherSettings.Load().KeepLauncherOpen;
             if (!keepOpen) _window.Hide();
@@ -369,6 +386,7 @@ public partial class LaunchPage : UserControl
             IsRunning = false;
             if (exitCode != 0)
             {
+                RecordResult(LoadState.Failed);
                 if (!_window.IsVisible) _window.Show();
                 ApplyLabels();
                 ShowLaunchFailure(string.Format(Strings.GameExitCode, exitCode));
@@ -397,6 +415,7 @@ public partial class LaunchPage : UserControl
         catch (Exception failure)
         {
             _session.Log("Launch failed: " + failure);
+            RecordResult(LoadState.Failed);
             ShowLaunchFailure(failure.ToString());
         }
         finally
@@ -451,7 +470,7 @@ public partial class LaunchPage : UserControl
         LoadingPanel.Visibility = Visibility.Visible;
         ProgressBar.Visibility = Visibility.Collapsed;
         PercentText.Text = "";
-        StartHint.Text = Strings.LauncherFailed;
+        StartHint.Text = string.Empty;
         StageTitle.Text = Strings.LaunchFailed;
         ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
         ProgressText.Text = detail.Split(['\r', '\n'], 2)[0];
@@ -533,6 +552,7 @@ public partial class LaunchPage : UserControl
             settings.Save(Path.Combine(_session.DataDirectory, JvmSettings.FileName));
             if (notify)
             {
+                RefreshBadges(SafeEntries(), _session.FindJavaHome());
                 JvmStatus.Text = Strings.Saved;
                 _session.Log("Saved JVM options.");
             }

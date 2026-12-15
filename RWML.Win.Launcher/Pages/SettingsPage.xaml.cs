@@ -23,7 +23,9 @@ public partial class SettingsPage : UserControl
         _window = window;
         InitializeComponent();
         ApplyLabels();
-        KeepOpenSwitch.IsChecked = LauncherSettings.Load().KeepLauncherOpen;
+        var settings = LauncherSettings.Load();
+        KeepOpenSwitch.IsChecked = settings.KeepLauncherOpen;
+        LoadAppearance(settings);
         LoadLanguage();
         RefreshJava();
         RefreshWrapper();
@@ -33,6 +35,58 @@ public partial class SettingsPage : UserControl
     {
         LogTitle.Text = Strings.LauncherLog + _session.LogPath;
         FolderPath.Text = _session.GameDirectory;
+    }
+
+    private sealed record AppearanceChoice<T>(T Value, string Label);
+
+    private void LoadAppearance(LauncherSettings settings)
+    {
+        _applying = true;
+        var themes = new AppearanceChoice<LauncherTheme>[]
+        {
+            new(LauncherTheme.System, Strings.SystemDefault),
+            new(LauncherTheme.Light, Strings.AppearanceLight),
+            new(LauncherTheme.Dark, Strings.AppearanceDark),
+        };
+        var backdrops = new AppearanceChoice<LauncherBackdrop>[]
+        {
+            new(LauncherBackdrop.Auto, Strings.AppearanceAutomatic),
+            new(LauncherBackdrop.Mica, Strings.AppearanceMica),
+            new(LauncherBackdrop.Acrylic, Strings.AppearanceAcrylic),
+            new(LauncherBackdrop.MicaAlt, Strings.AppearanceMicaAlt),
+            new(LauncherBackdrop.Solid, Strings.AppearanceSolid),
+        };
+        var supported = backdrops.Where(choice => MainWindow.SupportsBackdrop(choice.Value)).ToArray();
+        ThemeBox.ItemsSource = themes;
+        ThemeBox.SelectedItem = themes.First(choice => choice.Value == settings.Theme);
+        BackdropBox.ItemsSource = supported;
+        BackdropBox.SelectedItem = supported.FirstOrDefault(choice => choice.Value == settings.Backdrop)
+            ?? supported.First(choice => choice.Value == LauncherBackdrop.Solid);
+        _applying = false;
+    }
+
+    private void AppearanceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_applying) return;
+
+        var settings = LauncherSettings.Load();
+        if (sender == ThemeBox && ThemeBox.SelectedItem is AppearanceChoice<LauncherTheme> theme)
+            settings.Theme = theme.Value;
+        else if (sender == BackdropBox && BackdropBox.SelectedItem is AppearanceChoice<LauncherBackdrop> backdrop)
+            settings.Backdrop = backdrop.Value;
+        else
+            return;
+
+        try
+        {
+            settings.Save();
+            _window.ApplyAppearance(settings);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            LoadAppearance(LauncherSettings.Load());
+            ShowError(failure.Message);
+        }
     }
 
     private void LoadLanguage()

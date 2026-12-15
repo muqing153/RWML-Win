@@ -82,7 +82,7 @@ Windows 启动器只为游戏子进程设置 `RWML_EXTERNAL_LAUNCHER=1`。配套
 ### 4. 更新与恢复
 
 - **更新 RWML**：运行新版 `RWML-Setup.exe` 重新安装即可。启动器正在运行也没关系，安装器会替换入口并在下次启动时生效。
-- **修复启动器**：`RWML-Setup.exe --repair --dir <游戏目录>` 重写启动器与 Steam 垫片，不替换引擎。
+- **仅更新启动器**：在安装程序中选择「仅安装或更新启动器」，即可安装或更新 Windows 启动器入口，并保留现有引擎和 Java。命令行仍支持 `RWML-Setup.exe --repair --dir <游戏目录>`。
 - **恢复原版**：`RWML-Setup.exe --restore --dir <游戏目录>` 还原 `game-lib.jar` 与可执行文件，回到未安装 RWML 的状态。
 
 ### 命令行

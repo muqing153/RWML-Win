@@ -110,6 +110,7 @@ public static class SetupService
             RemoveLegacyLauncher(directory, log);
             WrapperState.Create(Version, JavaRuntime.BundledHome(directory) is not null)
                 .Write(directory);
+            DiscardEntrySnapshots(written);
             log?.Invoke("Installed RWML for Windows " + Version + ".");
 
             return new SetupOutcome
@@ -129,7 +130,16 @@ public static class SetupService
 
     /// <summary>Writes the launcher entry point again without replacing the engine jar.</summary>
     public static SetupOutcome Repair(string gameDirectory, Assembly? assembly = null,
-        Action<string>? log = null)
+        Action<string>? log = null) =>
+        WriteLauncher(gameDirectory, assembly, log, repair: true);
+
+    /// <summary>Installs the launcher entry points while preserving the game and runtime files.</summary>
+    public static SetupOutcome InstallLauncher(string gameDirectory, Assembly? assembly = null,
+        Action<string>? log = null) =>
+        WriteLauncher(gameDirectory, assembly, log, repair: false);
+
+    private static SetupOutcome WriteLauncher(string gameDirectory, Assembly? assembly,
+        Action<string>? log, bool repair)
     {
         var directory = Path.GetFullPath(gameDirectory);
         if (!GameLocator.IsGameDirectory(directory))
@@ -139,27 +149,31 @@ public static class SetupService
 
         GameInstaller.EnsureGameStopped(directory);
         var payloadAssembly = assembly ?? PayloadAssembly();
+        var engine = new InstallOutcome
+        {
+            GameDirectory = directory,
+            Version = InstallState.Read(directory)?.Version ?? string.Empty,
+            InstalledSha256 = GameInstaller.Sha256(Path.Combine(directory, GameLocator.JarName)),
+            OriginalBackedUp = File.Exists(Path.Combine(directory, GameInstaller.BackupName)),
+            BundledRuntime = JavaRuntime.BundledHome(directory) is not null,
+        };
         var written = new List<EntryTarget>();
         try
         {
             InstallEntry(payloadAssembly, directory, written, log);
-            RemoveLegacyLauncher(directory, log);
-            WrapperState.Create(Version, JavaRuntime.BundledHome(directory) is not null)
-                .Write(directory);
-            log?.Invoke("Repaired RWML for Windows " + Version + ".");
+            if (repair)
+            {
+                RemoveLegacyLauncher(directory, log);
+            }
+            WrapperState.Create(Version, engine.BundledRuntime).Write(directory);
+            DiscardEntrySnapshots(written);
+            log?.Invoke((repair ? "Repaired" : "Installed") + " RWML for Windows launcher " + Version + ".");
             return new SetupOutcome
             {
-                Engine = new InstallOutcome
-                {
-                    GameDirectory = directory,
-                    Version = InstallState.Read(directory)?.Version ?? string.Empty,
-                    InstalledSha256 = GameInstaller.Sha256(Path.Combine(directory, GameLocator.JarName)),
-                    OriginalBackedUp = File.Exists(Path.Combine(directory, GameInstaller.BackupName)),
-                    BundledRuntime = JavaRuntime.BundledHome(directory) is not null,
-                },
+                Engine = engine,
                 LauncherVersion = Version,
                 EntryInstalled = true,
-                Repaired = true,
+                Repaired = repair,
             };
         }
         catch
@@ -254,7 +268,7 @@ public static class SetupService
         }
     }
 
-    private sealed record EntryTarget(string Executable, string Backup, bool BackupCreated);
+    private sealed record EntryTarget(string Executable, string Snapshot);
 
     /// <summary>
     /// Writes <paramref name="source"/> over <paramref name="target"/>. A running launcher keeps
@@ -354,17 +368,14 @@ public static class SetupService
         foreach (var executable in targets)
         {
             var backup = executable + ".rwml-original";
-            var created = false;
             if (!IsWrapper(executable) && !File.Exists(backup))
             {
                 File.Copy(executable, backup, false);
-                created = true;
                 log?.Invoke("Backed up " + Path.GetFileName(executable) + ".");
             }
 
-            written.Add(new EntryTarget(executable, backup, created));
-
-            var staged = executable + ".rwml-new";
+            var suffix = Guid.NewGuid().ToString("N");
+            var staged = executable + ".rwml-new-" + suffix;
             try
             {
                 File.WriteAllBytes(staged, bytes);
@@ -374,6 +385,9 @@ public static class SetupService
                         "The embedded Windows launcher is damaged; installation was aborted.");
                 }
 
+                var snapshot = executable + ".rwml-previous-" + suffix;
+                File.Copy(executable, snapshot, false);
+                written.Add(new EntryTarget(executable, snapshot));
                 ReplaceEntryFile(staged, executable, log);
             }
             finally
@@ -387,24 +401,24 @@ public static class SetupService
 
     private static void RollbackEntry(IReadOnlyList<EntryTarget> written, Action<string>? log)
     {
-        foreach (var item in written)
+        foreach (var item in written.Reverse())
         {
             try
             {
-                if (File.Exists(item.Backup))
-                {
-                    ReplaceEntryFile(item.Backup, item.Executable, log);
-                }
-                else if (item.BackupCreated)
-                {
-                    TryDelete(item.Backup);
-                }
+                ReplaceEntryFile(item.Snapshot, item.Executable, log);
+                TryDelete(item.Snapshot);
             }
             catch (Exception)
             {
-                log?.Invoke("Could not restore " + Path.GetFileName(item.Executable) + " automatically.");
+                log?.Invoke("Could not restore " + Path.GetFileName(item.Executable)
+                    + " automatically. Previous file: " + item.Snapshot);
             }
         }
+    }
+
+    private static void DiscardEntrySnapshots(IEnumerable<EntryTarget> written)
+    {
+        foreach (var item in written) TryDelete(item.Snapshot);
     }
 
     private static void RemoveLegacyLauncher(string directory, Action<string>? log)

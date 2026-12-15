@@ -12,9 +12,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
   </resheader>
-  <data name="ANativeWindowsHostForRWML" xml:space="preserve">
-    <value>RWML 的原生 Windows 宿主。</value>
-  </data>
   <data name="About" xml:space="preserve">
     <value>关于</value>
   </data>
@@ -56,9 +53,6 @@
   </data>
   <data name="ClearLog" xml:space="preserve">
     <value>清空日志</value>
-  </data>
-  <data name="CloseTheGameToPlayAgain" xml:space="preserve">
-    <value>退出游戏后可再次启动</value>
   </data>
   <data name="CommonCancel" xml:space="preserve">
     <value>取消</value>
@@ -106,7 +100,7 @@
     <value>请先退出游戏再切换目录。</value>
   </data>
   <data name="ExtensionChangesAreSavedTheNext" xml:space="preserve">
-    <value>扩展变更已保存，下次游戏进程启动时生效。</value>
+    <value>扩展变更将在下次启动时生效。</value>
   </data>
   <data name="ExtensionRepository" xml:space="preserve">
     <value>扩展仓库</value>
@@ -315,9 +309,6 @@
   <data name="GameRunning" xml:space="preserve">
     <value>游戏运行中</value>
   </data>
-  <data name="GameVersionInfo" xml:space="preserve">
-    <value>RWML 引擎 {0} · Windows 启动器 {1}</value>
-  </data>
   <data name="Install" xml:space="preserve">
     <value>安装</value>
   </data>
@@ -345,14 +336,8 @@ Java：{3}</value>
   <data name="Java25WillBeDownloadedFrom" xml:space="preserve">
     <value>将从 Adoptium 下载 Java 25 并安装到游戏目录，是否继续？</value>
   </data>
-  <data name="Java25WillBePreparedOn" xml:space="preserve">
-    <value>首次启动时将准备 Java 25。</value>
-  </data>
   <data name="JavaNotFoundYet" xml:space="preserve">
     <value>尚未找到</value>
-  </data>
-  <data name="JavaNotFoundYetTheFirst" xml:space="preserve">
-    <value>Java：尚未找到，首次启动游戏时会自动下载运行时。</value>
   </data>
   <data name="JavaPathLabel" xml:space="preserve">
     <value>Java：</value>
@@ -384,17 +369,11 @@ Java：{3}</value>
   <data name="LauncherDiagnostics" xml:space="preserve">
     <value>日志</value>
   </data>
-  <data name="LauncherFailed" xml:space="preserve">
-    <value>启动失败，请查看日志。</value>
-  </data>
   <data name="LauncherInstalled" xml:space="preserve">
     <value>已由启动器接管</value>
   </data>
   <data name="LauncherIsNotTheGameEntry" xml:space="preserve">
     <value>启动器未接管游戏入口</value>
-  </data>
-  <data name="LauncherJvmHint" xml:space="preserve">
-    <value>留空使用默认值，保存后在启动游戏时生效。</value>
   </data>
   <data name="LauncherJvmInitialHeap" xml:space="preserve">
     <value>初始堆内存（-Xms，MiB）</value>
@@ -423,23 +402,14 @@ Java：{3}</value>
   <data name="LauncherPreferencesRuntimeAndPaths" xml:space="preserve">
     <value>启动器偏好、运行时和路径。</value>
   </data>
-  <data name="LauncherReady" xml:space="preserve">
-    <value>准备就绪</value>
-  </data>
   <data name="LauncherStart" xml:space="preserve">
     <value>启动游戏</value>
-  </data>
-  <data name="LauncherSubtitle" xml:space="preserve">
-    <value>启动游戏前管理扩展。</value>
   </data>
   <data name="LauncherBrandName" xml:space="preserve">
     <value>RWML 启动器</value>
   </data>
   <data name="LauncherTitle" xml:space="preserve">
     <value>RWML-Win</value>
-  </data>
-  <data name="LinksOpenInYourDefaultBrowser" xml:space="preserve">
-    <value>链接将在默认浏览器中打开。</value>
   </data>
   <data name="LoadingExtensions" xml:space="preserve">
     <value>正在加载扩展</value>
@@ -483,9 +453,6 @@ Java：{3}</value>
   <data name="OriginalExecutable" xml:space="preserve">
     <value>仍是原版可执行文件</value>
   </data>
-  <data name="OriginalFiles" xml:space="preserve">
-    <value>原版文件</value>
-  </data>
   <data name="Passed" xml:space="preserve">
     <value>通过</value>
   </data>
@@ -507,11 +474,8 @@ Java：{3}</value>
   <data name="ProjectLinks" xml:space="preserve">
     <value>项目链接</value>
   </data>
-  <data name="RWMLForWindows" xml:space="preserve">
-    <value>RWML for Windows</value>
-  </data>
-  <data name="RWMLIsDevelopedByTheRWPP" xml:space="preserve">
-    <value>RWML 由 RWPP Team 开发。Rusted Warfare 归 Corroding Games 所有。本包装器用 Windows 启动器接管游戏可执行文件，不修改 Java 项目。</value>
+  <data name="AboutCredits" xml:space="preserve">
+    <value>感谢 𝓒𝓸𝓷𝓭𝓮𝓷𝓼𝓮𝓭 开发的 RWML以及RWPP</value>
   </data>
   <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
     <value>RWML 需要 Java 25。安装到游戏目录可避免下次启动时下载。</value>
@@ -600,8 +564,8 @@ Java：{3}</value>
   <data name="ThisInstallation" xml:space="preserve">
     <value>当前安装</value>
   </data>
-  <data name="ThisLauncherReplacesRWMLSSwing" xml:space="preserve">
-    <value>此启动器使用 WinUI 风格的 WPF 界面替代 RWML 的 Swing 窗口。它被安装为游戏可执行文件，Steam 直接启动它，并在游戏运行期间保持 Steam 会话。Java 版 RWML 引擎本身未做修改。</value>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>RWML-Win 是《铁锈战争》的 Windows 启动器，可启动游戏、管理 RWML 扩展和调整启动设置。</value>
   </data>
   <data name="UpdateVersions" xml:space="preserve">
     <value>已安装 {0} → {1}</value>
@@ -617,5 +581,38 @@ Java：{3}</value>
   </data>
   <data name="WrapperInfo" xml:space="preserve">
     <value>软件版本 {0} · 引擎（game-lib.jar） {1} · {2}</value>
+  </data>
+  <data name="DefaultValue" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="AppearanceAcrylic" xml:space="preserve">
+    <value>亚克力模糊</value>
+  </data>
+  <data name="AppearanceAutomatic" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="AppearanceBackdrop" xml:space="preserve">
+    <value>窗口材质</value>
+  </data>
+  <data name="AppearanceDark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="AppearanceLight" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="AppearanceMica" xml:space="preserve">
+    <value>云母（Mica）</value>
+  </data>
+  <data name="AppearanceMicaAlt" xml:space="preserve">
+    <value>云母变体（Mica Alt）</value>
+  </data>
+  <data name="AppearanceSolid" xml:space="preserve">
+    <value>纯色</value>
+  </data>
+  <data name="AppearanceTheme" xml:space="preserve">
+    <value>主题模式</value>
+  </data>
+  <data name="AppearanceTitle" xml:space="preserve">
+    <value>外观</value>
   </data>
 </root>

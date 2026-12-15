@@ -12,9 +12,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
   </resheader>
-  <data name="ANativeWindowsHostForRWML" xml:space="preserve">
-    <value>A native Windows host for RWML.</value>
-  </data>
   <data name="About" xml:space="preserve">
     <value>About</value>
   </data>
@@ -56,9 +53,6 @@
   </data>
   <data name="ClearLog" xml:space="preserve">
     <value>Clear log</value>
-  </data>
-  <data name="CloseTheGameToPlayAgain" xml:space="preserve">
-    <value>Close the game to play again.</value>
   </data>
   <data name="CommonCancel" xml:space="preserve">
     <value>Cancel</value>
@@ -106,7 +100,7 @@
     <value>Exit the game before switching folders.</value>
   </data>
   <data name="ExtensionChangesAreSavedTheNext" xml:space="preserve">
-    <value>Extension changes are saved. The next game process loads them.</value>
+    <value>Extension changes apply on the next launch.</value>
   </data>
   <data name="ExtensionRepository" xml:space="preserve">
     <value>Extension repository</value>
@@ -315,9 +309,6 @@
   <data name="GameRunning" xml:space="preserve">
     <value>Game running</value>
   </data>
-  <data name="GameVersionInfo" xml:space="preserve">
-    <value>RWML engine {0} · Windows launcher {1}</value>
-  </data>
   <data name="Install" xml:space="preserve">
     <value>Install</value>
   </data>
@@ -345,14 +336,8 @@ Java: {3}</value>
   <data name="Java25WillBeDownloadedFrom" xml:space="preserve">
     <value>Java 25 will be downloaded from Adoptium and installed under the game folder. Continue?</value>
   </data>
-  <data name="Java25WillBePreparedOn" xml:space="preserve">
-    <value>Java 25 will be prepared on first launch.</value>
-  </data>
   <data name="JavaNotFoundYet" xml:space="preserve">
     <value>not found yet</value>
-  </data>
-  <data name="JavaNotFoundYetTheFirst" xml:space="preserve">
-    <value>Java: not found yet; the first game launch downloads a runtime.</value>
   </data>
   <data name="JavaPathLabel" xml:space="preserve">
     <value>Java: </value>
@@ -384,17 +369,11 @@ Java: {3}</value>
   <data name="LauncherDiagnostics" xml:space="preserve">
     <value>Log</value>
   </data>
-  <data name="LauncherFailed" xml:space="preserve">
-    <value>Startup failed. See the log.</value>
-  </data>
   <data name="LauncherInstalled" xml:space="preserve">
     <value>launcher installed</value>
   </data>
   <data name="LauncherIsNotTheGameEntry" xml:space="preserve">
     <value>Launcher is not the game entry</value>
-  </data>
-  <data name="LauncherJvmHint" xml:space="preserve">
-    <value>Leave a field blank to use the default. Changes apply when you start the game.</value>
   </data>
   <data name="LauncherJvmInitialHeap" xml:space="preserve">
     <value>Initial heap (-Xms), MiB</value>
@@ -423,23 +402,14 @@ Java: {3}</value>
   <data name="LauncherPreferencesRuntimeAndPaths" xml:space="preserve">
     <value>Launcher preferences, runtime and paths.</value>
   </data>
-  <data name="LauncherReady" xml:space="preserve">
-    <value>Ready</value>
-  </data>
   <data name="LauncherStart" xml:space="preserve">
     <value>Start game</value>
-  </data>
-  <data name="LauncherSubtitle" xml:space="preserve">
-    <value>Manage extensions before starting.</value>
   </data>
   <data name="LauncherBrandName" xml:space="preserve">
     <value>RWML Launcher</value>
   </data>
   <data name="LauncherTitle" xml:space="preserve">
     <value>RWML-Win</value>
-  </data>
-  <data name="LinksOpenInYourDefaultBrowser" xml:space="preserve">
-    <value>Links open in your default browser.</value>
   </data>
   <data name="LoadingExtensions" xml:space="preserve">
     <value>Loading extensions</value>
@@ -483,9 +453,6 @@ Java: {3}</value>
   <data name="OriginalExecutable" xml:space="preserve">
     <value>original executable</value>
   </data>
-  <data name="OriginalFiles" xml:space="preserve">
-    <value>original files</value>
-  </data>
   <data name="Passed" xml:space="preserve">
     <value>Passed</value>
   </data>
@@ -507,11 +474,8 @@ Java: {3}</value>
   <data name="ProjectLinks" xml:space="preserve">
     <value>Project links</value>
   </data>
-  <data name="RWMLForWindows" xml:space="preserve">
-    <value>RWML for Windows</value>
-  </data>
-  <data name="RWMLIsDevelopedByTheRWPP" xml:space="preserve">
-    <value>RWML is developed by the RWPP Team. Rusted Warfare belongs to Corroding Games. This wrapper replaces the game executable with a Windows launcher and never modifies the Java project.</value>
+  <data name="AboutCredits" xml:space="preserve">
+    <value>Thanks to the RWPP Team for RWML and RWPP.</value>
   </data>
   <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
     <value>RWML needs Java 25. Installing it next to the game avoids a download on the next launch.</value>
@@ -600,8 +564,8 @@ Java: {3}</value>
   <data name="ThisInstallation" xml:space="preserve">
     <value>This installation</value>
   </data>
-  <data name="ThisLauncherReplacesRWMLSSwing" xml:space="preserve">
-    <value>This launcher replaces RWML's Swing window with a WinUI-style WPF interface. It is installed as the game executable, so Steam starts it directly and it keeps the Steam session while the game runs. The Java RWML engine itself is unchanged.</value>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>RWML-Win launches Rusted Warfare on Windows and lets you manage RWML extensions and game settings.</value>
   </data>
   <data name="UpdateVersions" xml:space="preserve">
     <value>Installed {0} → {1}</value>
@@ -617,5 +581,38 @@ Java: {3}</value>
   </data>
   <data name="WrapperInfo" xml:space="preserve">
     <value>Software {0} · engine (game-lib.jar) {1} · {2}</value>
+  </data>
+  <data name="DefaultValue" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="AppearanceAcrylic" xml:space="preserve">
+    <value>Acrylic blur</value>
+  </data>
+  <data name="AppearanceAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="AppearanceBackdrop" xml:space="preserve">
+    <value>Window material</value>
+  </data>
+  <data name="AppearanceDark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="AppearanceLight" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="AppearanceMica" xml:space="preserve">
+    <value>Mica</value>
+  </data>
+  <data name="AppearanceMicaAlt" xml:space="preserve">
+    <value>Mica Alt</value>
+  </data>
+  <data name="AppearanceSolid" xml:space="preserve">
+    <value>Solid</value>
+  </data>
+  <data name="AppearanceTheme" xml:space="preserve">
+    <value>Color mode</value>
+  </data>
+  <data name="AppearanceTitle" xml:space="preserve">
+    <value>Appearance</value>
   </data>
 </root>

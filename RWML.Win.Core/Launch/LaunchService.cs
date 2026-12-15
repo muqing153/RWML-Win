@@ -131,7 +131,8 @@ public static class LaunchService
         {
             Executable = GameExecutable(directory),
             WorkingDirectory = directory,
-            Arguments = GameArguments(forwarded).ToArray(),
+            Arguments = ForwardedArguments(forwarded).ToArray(),
+            ExpectsRwmlStaging = false,
         };
     }
 
@@ -183,7 +184,7 @@ public static class LaunchService
             var info = BuildStartInfo(plan);
             log?.Invoke("Launching: " + Describe(info));
             // 互斥体的处置权移交给监视器，随游戏进程退出一起释放。
-            return LaunchMonitor.Start(info, log, reservation);
+            return LaunchMonitor.Start(info, log, reservation, plan.ExpectsRwmlStaging);
         }
         catch
         {

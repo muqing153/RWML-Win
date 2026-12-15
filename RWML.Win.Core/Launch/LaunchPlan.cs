@@ -26,6 +26,9 @@ public sealed class LaunchPlan
     [JsonPropertyName("arguments")]
     public string[] Arguments { get; init; } = Array.Empty<string>();
 
+    [JsonPropertyName("expectsRwmlStaging")]
+    public bool ExpectsRwmlStaging { get; init; } = true;
+
     /// <summary>在临时目录下生成一个唯一的启动计划文件路径。</summary>
     /// <returns>尚不存在的 JSON 文件路径。</returns>
     public static string NewPath()

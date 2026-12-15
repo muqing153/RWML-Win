@@ -26,6 +26,8 @@ public partial class VersionDialog : FluentWindow
         {
             Owner = owner;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            if (owner is FluentWindow fluentOwner)
+                WindowBackdropType = fluentOwner.WindowBackdropType;
         }
 
         Build();

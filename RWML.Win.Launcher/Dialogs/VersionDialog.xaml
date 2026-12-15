@@ -11,7 +11,6 @@
                  ShowInTaskbar="False"
                  FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}"
                  WindowStartupLocation="CenterOwner"
-                 WindowBackdropType="Mica"
                  ExtendsContentIntoTitleBar="True">
     <Grid>
         <Grid.RowDefinitions>

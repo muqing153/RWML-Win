@@ -14,7 +14,6 @@
                  MinHeight="640"
                  FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}"
                  WindowStartupLocation="CenterScreen"
-                 WindowBackdropType="Mica"
                  WindowCornerPreference="Round"
                  ExtendsContentIntoTitleBar="True">
     <Grid Background="Transparent">

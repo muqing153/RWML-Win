@@ -38,6 +38,7 @@ public sealed class LaunchMonitor : IDisposable
 
     /// <summary>被监视的游戏进程。</summary>
     private readonly Process _process;
+    private readonly bool _expectsRwmlStaging;
     /// <summary>持续读取标准输出的后台任务。</summary>
     private readonly Task _stdout;
     /// <summary>持续读取标准错误的后台任务。</summary>
@@ -83,9 +84,11 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="process">已启动且已完成输出重定向的游戏进程。</param>
     /// <param name="log">可选日志回调，用于输出诊断信息。</param>
     /// <param name="reservation">游戏实例互斥体，随进程退出一起释放。</param>
-    private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation)
+    /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
+    private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation, bool expectsRwmlStaging)
     {
         _process = process;
+        _expectsRwmlStaging = expectsRwmlStaging;
         _stdout = Task.Run(() => Drain(process.StandardOutput, line => Handle(line)));
         _stderr = Task.Run(() => Drain(process.StandardError, line => Handle(line)));
         _completion = Task.Run(() =>
@@ -134,8 +137,10 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="info">游戏进程的启动信息。</param>
     /// <param name="log">可选日志回调。</param>
     /// <param name="reservation">可选的游戏实例互斥体。</param>
+    /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
     /// <returns>已开始读取输出的监视器实例。</returns>
-    public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, Mutex? reservation = null)
+    public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, Mutex? reservation = null,
+        bool expectsRwmlStaging = true)
     {
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
@@ -143,7 +148,7 @@ public sealed class LaunchMonitor : IDisposable
         info.StandardErrorEncoding = Encoding.UTF8;
         var process = Process.Start(info)
             ?? throw new InvalidOperationException("Windows did not start the game process.");
-        return new LaunchMonitor(process, log, reservation);
+        return new LaunchMonitor(process, log, reservation, expectsRwmlStaging);
     }
 
     /// <summary>
@@ -155,7 +160,8 @@ public sealed class LaunchMonitor : IDisposable
     /// <remarks>问题与就绪都会先经过宽限期，以便收齐稍晚到达的 stderr 行。</remarks>
     public async Task<StagingOutcome> WaitForStagingAsync(CancellationToken cancellationToken = default)
     {
-        var deadline = DateTime.UtcNow + StagingTimeout;
+        var started = DateTime.UtcNow;
+        var deadline = started + StagingTimeout;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -197,6 +203,12 @@ public sealed class LaunchMonitor : IDisposable
                     percent = _lastPercent;
                 }
                 return new StagingOutcome(completed, true, false, problems, percent, ExitCodeOrNull());
+            }
+
+            // 原版游戏不发送 RWML 就绪事件。保留短暂宽限期以捕获启动后立即退出的情况。
+            if (!_expectsRwmlStaging && DateTime.UtcNow - started >= StagingGrace)
+            {
+                return new StagingOutcome(true, false, false, problems, percent, null);
             }
 
             if (DateTime.UtcNow >= deadline)

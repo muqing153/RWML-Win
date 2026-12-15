@@ -2,7 +2,11 @@ using Rwml.Win.Launcher.Localization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Rwml.Win.Core.Config;
 using Rwml.Win.Launcher.Pages;
 using Rwml.Win.Launcher.Services;
 using Wpf.Ui.Appearance;
@@ -17,19 +21,119 @@ public partial class MainWindow : FluentWindow
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
     private string _current;
     private bool _ready;
+    private LauncherTheme _theme;
+    private LauncherBackdrop _backdrop;
+    private HwndSource? _appearanceSource;
+    private DispatcherOperation? _appearanceUpdate;
+    private (ApplicationTheme Theme, WindowBackdropType Backdrop, Color Accent)? _appliedAppearance;
 
     public MainWindow(LauncherSession session)
     {
         _session = session;
         _current = session.ManagerMode ? "extensions" : "launch";
         InitializeComponent();
-        SystemThemeWatcher.Watch(this);
+        ApplyAppearance(LauncherSettings.Load());
         ApplyLanguage();
         _ready = true;
         ShowPage(_current);
     }
 
     public LauncherSession Session => _session;
+
+    internal void ApplyAppearance(LauncherSettings settings)
+    {
+        _theme = settings.Theme;
+        _backdrop = settings.Backdrop;
+        UpdateAppearance();
+    }
+
+    internal static bool SupportsBackdrop(LauncherBackdrop backdrop) => backdrop switch
+    {
+        LauncherBackdrop.Acrylic or LauncherBackdrop.MicaAlt => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621),
+        LauncherBackdrop.Mica => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000),
+        _ => true,
+    };
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _appearanceSource = PresentationSource.FromVisual(this) as HwndSource;
+        _appearanceSource?.AddHook(WatchAppearance);
+        _appliedAppearance = null;
+        UpdateAppearance();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _appearanceUpdate?.Abort();
+        if (_appearanceSource is { IsDisposed: false } source)
+            source.RemoveHook(WatchAppearance);
+        base.OnClosed(e);
+    }
+
+    private IntPtr WatchAppearance(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int settingChanged = 0x001A;
+        const int systemColorChanged = 0x0015;
+        const int themeChanged = 0x031A;
+        const int compositionChanged = 0x031E;
+        const int accentChanged = 0x0320;
+
+        if (message is settingChanged or systemColorChanged or themeChanged or compositionChanged or accentChanged
+            && _appearanceUpdate?.Status != DispatcherOperationStatus.Pending)
+        {
+            _appearanceUpdate = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(UpdateAppearance));
+        }
+        return IntPtr.Zero;
+    }
+
+    private void UpdateAppearance()
+    {
+        var theme = SystemParameters.HighContrast ? ApplicationTheme.HighContrast : _theme switch
+        {
+            LauncherTheme.Light => ApplicationTheme.Light,
+            LauncherTheme.Dark => ApplicationTheme.Dark,
+            _ => PersonalizationValue("AppsUseLightTheme") == 0 ? ApplicationTheme.Dark : ApplicationTheme.Light,
+        };
+        var backdrop = theme == ApplicationTheme.HighContrast || PersonalizationValue("EnableTransparency") == 0
+            || !SystemParameters.IsGlassEnabled
+            || !SupportsBackdrop(_backdrop)
+            ? WindowBackdropType.None
+            : _backdrop switch
+            {
+                LauncherBackdrop.Mica => WindowBackdropType.Mica,
+                LauncherBackdrop.Acrylic => WindowBackdropType.Acrylic,
+                LauncherBackdrop.MicaAlt => WindowBackdropType.Tabbed,
+                LauncherBackdrop.Auto when SupportsBackdrop(LauncherBackdrop.Mica) => WindowBackdropType.Mica,
+                _ => WindowBackdropType.None,
+            };
+        var appearance = (theme, backdrop, ApplicationAccentColorManager.GetColorizationColor());
+        if (_appliedAppearance == appearance) return;
+
+        _appliedAppearance = appearance;
+        ApplicationThemeManager.Apply(theme, backdrop, updateAccent: true);
+        WindowBackdropType = backdrop;
+        if (backdrop == WindowBackdropType.None || (_appearanceSource is { } source
+            && !WindowBackdrop.ApplyBackdrop(source.Handle, backdrop)))
+        {
+            WindowBackdropType = WindowBackdropType.None;
+            SetResourceReference(BackgroundProperty, "ApplicationBackgroundBrush");
+        }
+    }
+
+    private static int PersonalizationValue(string name)
+    {
+        const string key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        try
+        {
+            return Registry.GetValue(key, name, 1) is int value ? value : 1;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        {
+            return 1;
+        }
+    }
 
 
     public bool GameActive => _pages.GetValueOrDefault("launch") is LaunchPage { IsActive: true };

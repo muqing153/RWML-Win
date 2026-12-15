@@ -135,8 +135,14 @@
   <data name="ExtensionsConfirmPreview" xml:space="preserve">
     <value>Download preview</value>
   </data>
+  <data name="ExtensionsSelfDependency" xml:space="preserve">
+    <value>Declares itself as its own dependency</value>
+  </data>
+  <data name="ExtensionsUnresolvedDependency" xml:space="preserve">
+    <value>Unresolved dependency '{0}'</value>
+  </data>
   <data name="ExtensionsDisabled" xml:space="preserve">
-    <value>Disabled for next launch</value>
+    <value>Disable</value>
   </data>
   <data name="ExtensionsDownloadPreview" xml:space="preserve">
     <value>Preview {0}</value>
@@ -151,7 +157,7 @@
     <value>No extensions found. Import an extension jar to get started.</value>
   </data>
   <data name="ExtensionsEnabled" xml:space="preserve">
-    <value>Enabled for next launch</value>
+    <value>Enabled</value>
   </data>
   <data name="ExtensionsHomepage" xml:space="preserve">
     <value>Homepage</value>
@@ -268,7 +274,7 @@
     <value>Choose a version · disabled</value>
   </data>
   <data name="ExtensionsVersionSelected" xml:space="preserve">
-    <value>Selected for next launch</value>
+    <value>Use this version</value>
   </data>
   <data name="ExtensionsVersionSelectedDisabled" xml:space="preserve">
     <value>Selected · disabled</value>

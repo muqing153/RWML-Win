@@ -6,6 +6,21 @@ namespace Rwml.Win.Core.Extensions;
 /// </summary>
 public sealed class ExtensionDependencyResolver
 {
+    private readonly Func<string, string> _unresolvedDependency;
+    private readonly Func<string> _selfDependency;
+
+    public ExtensionDependencyResolver()
+        : this(required => $"Unresolved dependency '{required}'",
+            () => "Declares itself as its own dependency")
+    {
+    }
+
+    public ExtensionDependencyResolver(Func<string, string> unresolvedDependency, Func<string> selfDependency)
+    {
+        _unresolvedDependency = unresolvedDependency;
+        _selfDependency = selfDependency;
+    }
+
     public DependencyResolution Resolve(IReadOnlyList<ExtensionDescriptor> descriptors)
     {
         var byId = new List<ExtensionDescriptor>();
@@ -41,7 +56,7 @@ public sealed class ExtensionDependencyResolver
                 {
                     if (!index.ContainsKey(required) || excluded.ContainsKey(required))
                     {
-                        excluded[descriptor.Id] = "Unresolved dependency '" + required + "'";
+                        excluded[descriptor.Id] = _unresolvedDependency(required);
                         changed = true;
                         break;
                     }
@@ -162,7 +177,7 @@ public sealed class ExtensionDependencyResolver
         return new DependencyResolution(ordered, excluded);
     }
 
-    private static void AddEdge(string? predecessor, string? successor,
+    private void AddEdge(string? predecessor, string? successor,
         IDictionary<string, List<string>> successors, IDictionary<string, string> excluded)
     {
         if (predecessor is null || successor is null)
@@ -172,7 +187,7 @@ public sealed class ExtensionDependencyResolver
 
         if (predecessor == successor)
         {
-            excluded.TryAdd(predecessor, "Declares itself as its own dependency");
+            excluded.TryAdd(predecessor, _selfDependency());
             return;
         }
 

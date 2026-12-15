@@ -41,7 +41,10 @@ public sealed class LauncherSession : IDisposable
         var engineVersion = JarVersion.Read(Path.Combine(gameDirectory, GameLocator.JarName));
         RwmlVersion.UseEngineVersion(engineVersion);
 
-        Library = new ExtensionLibrary(ExtensionDirectory, DataDirectory);
+        var dependencyResolver = new ExtensionDependencyResolver(
+            required => string.Format(Strings.ExtensionsUnresolvedDependency, required),
+            () => Strings.ExtensionsSelfDependency);
+        Library = new ExtensionLibrary(ExtensionDirectory, DataDirectory, validate: null, dependencyResolver);
         Repository = RepositoryClient.Open(Library, DataDirectory);
         WrapperVersion = AppInfo.SoftwareVersion;
         // Only trust a recorded version when the current jar really is the RWML engine, so a

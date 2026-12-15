@@ -135,8 +135,14 @@
   <data name="ExtensionsConfirmPreview" xml:space="preserve">
     <value>下载预览版</value>
   </data>
+  <data name="ExtensionsSelfDependency" xml:space="preserve">
+    <value>将自身声明为依赖项</value>
+  </data>
+  <data name="ExtensionsUnresolvedDependency" xml:space="preserve">
+    <value>无法解析依赖项“{0}”</value>
+  </data>
   <data name="ExtensionsDisabled" xml:space="preserve">
-    <value>下次启动时禁用</value>
+    <value>禁用</value>
   </data>
   <data name="ExtensionsDownloadPreview" xml:space="preserve">
     <value>预览版 {0}</value>
@@ -151,7 +157,7 @@
     <value>尚未安装扩展，可选择扩展 jar 文件导入。</value>
   </data>
   <data name="ExtensionsEnabled" xml:space="preserve">
-    <value>下次启动时启用</value>
+    <value>启用</value>
   </data>
   <data name="ExtensionsHomepage" xml:space="preserve">
     <value>主页</value>
@@ -268,7 +274,7 @@
     <value>待选择版本 · 已禁用</value>
   </data>
   <data name="ExtensionsVersionSelected" xml:space="preserve">
-    <value>下次启动使用此版本</value>
+    <value>使用此版本</value>
   </data>
   <data name="ExtensionsVersionSelectedDisabled" xml:space="preserve">
     <value>已选版本 · 已禁用</value>

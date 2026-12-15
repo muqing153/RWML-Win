@@ -41,7 +41,12 @@ public sealed class ExtensionSelection
 
     public static ExtensionSelection Resolve(IReadOnlyList<ExtensionDescriptor> descriptors,
         IEnumerable<string> disabledIds, IReadOnlyDictionary<string, string>? selectedVersions,
-        string? preferredResourcePack)
+        string? preferredResourcePack) =>
+        Resolve(descriptors, disabledIds, selectedVersions, preferredResourcePack, new ExtensionDependencyResolver());
+
+    internal static ExtensionSelection Resolve(IReadOnlyList<ExtensionDescriptor> descriptors,
+        IEnumerable<string> disabledIds, IReadOnlyDictionary<string, string>? selectedVersions,
+        string? preferredResourcePack, ExtensionDependencyResolver resolver)
     {
         var disabledSet = new HashSet<string>(disabledIds, StringComparer.Ordinal);
         var eligible = descriptors.Where(descriptor => !disabledSet.Contains(descriptor.Id)).ToList();
@@ -51,7 +56,6 @@ public sealed class ExtensionSelection
         ExcludeIncompatibleDependents(active, incompatible);
         descriptors = active;
 
-        var resolver = new ExtensionDependencyResolver();
         var ordered = new List<ExtensionDescriptor>(resolver.Resolve(descriptors).LoadOrder);
         var seen = new HashSet<string>(ordered.Select(descriptor => descriptor.Id), StringComparer.Ordinal);
         foreach (var descriptor in descriptors)

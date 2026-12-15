@@ -546,7 +546,25 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Disabled for next launch.
+        ///   Looks up a localized string similar to Declares itself as its own dependency.
+        /// </summary>
+        public static string ExtensionsSelfDependency {
+            get {
+                return ResourceManager.GetString("ExtensionsSelfDependency", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unresolved dependency '{0}'.
+        /// </summary>
+        public static string ExtensionsUnresolvedDependency {
+            get {
+                return ResourceManager.GetString("ExtensionsUnresolvedDependency", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Disable.
         /// </summary>
         public static string ExtensionsDisabled {
             get {
@@ -591,7 +609,7 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Enabled for next launch.
+        ///   Looks up a localized string similar to Enabled.
         /// </summary>
         public static string ExtensionsEnabled {
             get {
@@ -942,7 +960,7 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Selected for next launch.
+        ///   Looks up a localized string similar to Use this version.
         /// </summary>
         public static string ExtensionsVersionSelected {
             get {

@@ -40,6 +40,8 @@ public sealed partial class ExtensionLibrary
     /// <summary>可选的归档校验回调，安装前调用，通常用于外部安全检查。</summary>
     private readonly Action<string>? _validate;
 
+    private readonly ExtensionDependencyResolver _dependencyResolver;
+
     /// <summary>保护所有状态与目录操作的互斥锁。</summary>
     private readonly object _gate = new();
 
@@ -56,12 +58,19 @@ public sealed partial class ExtensionLibrary
     /// <param name="dataDirectory">状态文件所在目录。</param>
     /// <param name="validate">可选的归档校验回调，在真正安装前对临时文件执行。</param>
     public ExtensionLibrary(string extensionDirectory, string dataDirectory, Action<string>? validate = null)
+        : this(extensionDirectory, dataDirectory, validate, new ExtensionDependencyResolver())
+    {
+    }
+
+    public ExtensionLibrary(string extensionDirectory, string dataDirectory, Action<string>? validate,
+        ExtensionDependencyResolver dependencyResolver)
     {
         _directory = Path.GetFullPath(extensionDirectory);
         _backupDirectory = _directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             + "-backup";
         _state = ExtensionStateStore.Open(dataDirectory);
         _validate = validate;
+        _dependencyResolver = dependencyResolver;
     }
 
     /// <summary>当启用状态、版本选择或归档集合发生变更时触发。</summary>
@@ -317,7 +326,7 @@ public sealed partial class ExtensionLibrary
         var selectedVersions = _state.SelectedVersions();
         var versions = ExtensionVersions.Resolve(descriptors, selectedVersions);
         var selection = ExtensionSelection.Resolve(descriptors, _state.DisabledIds(), selectedVersions,
-            _state.SelectedResourcePack());
+            _state.SelectedResourcePack(), _dependencyResolver);
         _versionSelectionRequired = ExtensionVersions.HasStaleSelection(descriptors, selectedVersions);
 
         var result = new List<ExtensionEntry>();

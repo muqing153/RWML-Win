@@ -7,8 +7,9 @@ using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
+using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
 
-namespace Rwml.Win.Launcher.Pages;
+namespace Rwml.Win.Launcher.Pages.General;
 
 public partial class SettingsPage : UserControl
 {
@@ -16,6 +17,7 @@ public partial class SettingsPage : UserControl
     private readonly MainWindow _window;
     private bool _applying;
     private bool _busy;
+    private string _displayedJavaPath = string.Empty;
 
     public SettingsPage(LauncherSession session, MainWindow window)
     {
@@ -106,16 +108,18 @@ public partial class SettingsPage : UserControl
     private void RefreshJava()
     {
         var configured = LauncherSettings.Load().GlobalJavaHome;
-        var detected = JavaRuntime.BestSystemHome(required: 1) ?? JavaRuntime.CachedHome();
-        GlobalJavaPath.Text = configured ?? string.Empty;
-        var home = configured ?? detected;
-        var version = JavaRuntime.VersionOf(home);
+        var system = JavaRuntime.BestSystemHome(required: 1);
+        var home = configured ?? JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? system;
+        _displayedJavaPath = home ?? string.Empty;
+        GlobalJavaPath.Text = _displayedJavaPath;
+        UpdateJavaInstallButton();
+    }
+
+    private void UpdateJavaInstallButton()
+    {
         var systemVersion = JavaRuntime.VersionOf(JavaRuntime.BestSystemHome(required: 1));
         ProvisionButton.Content = systemVersion > 0 ? Strings.UpgradeSystemJava : Strings.InstallSystemJava;
         ProvisionButton.IsEnabled = !_busy && systemVersion < JavaRuntime.RequiredFeatureVersion;
-        JavaStatus.Text = version >= JavaRuntime.RequiredFeatureVersion
-            ? Strings.JavaVersionLabel + version + " · " + home
-            : Strings.Java25Missing + (home is null ? string.Empty : "\n" + home);
     }
 
     private void RefreshWrapper()
@@ -173,6 +177,7 @@ public partial class SettingsPage : UserControl
 
         _busy = true;
         ProvisionButton.IsEnabled = false;
+        ApplyGlobalJavaButton.IsEnabled = false;
         try
         {
             var action = (string)ProvisionButton.Content;
@@ -184,7 +189,7 @@ public partial class SettingsPage : UserControl
 
             JavaProgress.Visibility = Visibility.Visible;
             JavaProgress.IsIndeterminate = true;
-            JavaProgressText.Text = Strings.PreparingJava25;
+            ShowJavaInfo(InfoBarSeverity.Informational, Strings.PreparingJava25);
             var executable = Environment.ProcessPath
                 ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
             var start = new ProcessStartInfo(executable) { UseShellExecute = true, Verb = "runas" };
@@ -197,19 +202,19 @@ public partial class SettingsPage : UserControl
             await process.WaitForExitAsync();
             if (process.ExitCode != 0)
             {
-                JavaProgressText.Text = Strings.JavaSystemInstallFailed;
+                ShowJavaInfo(InfoBarSeverity.Error, Strings.JavaSystemInstallFailed);
                 return;
             }
 
             var home = await Task.Run(JavaRuntime.ActivateSystemJava)
                 ?? throw new IOException(Strings.JavaSystemInstallFailed);
             _session.Log("Installed Java 25: " + home);
-            JavaProgressText.Text = Strings.Java25IsReady + home;
+            if (GlobalJavaPath.Text == _displayedJavaPath) RefreshJava();
+            ShowJavaInfo(InfoBarSeverity.Success, Strings.Java25IsReady + home);
         }
         catch (Exception failure)
         {
-            JavaProgressText.Visibility = Visibility.Visible;
-            JavaProgressText.Text = failure.Message;
+            ShowJavaInfo(InfoBarSeverity.Error, failure.Message);
             _session.Log("Java provisioning failed: " + failure);
         }
         finally
@@ -217,19 +222,14 @@ public partial class SettingsPage : UserControl
             _busy = false;
             JavaProgress.IsIndeterminate = false;
             JavaProgress.Visibility = Visibility.Collapsed;
-            RefreshJava();
+            ApplyGlobalJavaButton.IsEnabled = true;
+            UpdateJavaInstallButton();
         }
     }
 
-    private void DetectClick(object sender, RoutedEventArgs e)
+    private void GlobalJavaPathChanged(object sender, TextChangedEventArgs e)
     {
-        JavaRuntime.RefreshDetection();
-        var input = GlobalJavaPath.Text;
-        RefreshJava();
-        if (string.IsNullOrWhiteSpace(input) && string.IsNullOrWhiteSpace(GlobalJavaPath.Text))
-            GlobalJavaPath.Text = JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? string.Empty;
-        else if (!string.IsNullOrWhiteSpace(input))
-            GlobalJavaPath.Text = input;
+        if (!_busy && JavaInfo is not null) JavaInfo.IsOpen = false;
     }
 
     private void BrowseGlobalJavaClick(object sender, RoutedEventArgs e)
@@ -239,25 +239,48 @@ public partial class SettingsPage : UserControl
         if (dialog.ShowDialog(_window) == true) GlobalJavaPath.Text = dialog.FolderName;
     }
 
-    private void SaveGlobalJavaClick(object sender, RoutedEventArgs e) => SaveGlobalJava(GlobalJavaPath.Text);
-    private void ResetGlobalJavaClick(object sender, RoutedEventArgs e) => SaveGlobalJava(null);
-
-    private void SaveGlobalJava(string? input)
+    private void ResetGlobalJavaClick(object sender, RoutedEventArgs e)
     {
+        GlobalJavaPath.Clear();
+        ShowJavaInfo(InfoBarSeverity.Informational, Strings.ApplyGlobalJavaAutomatic);
+    }
+
+    private void ApplyGlobalJavaClick(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+
         try
         {
-            var home = input is null ? null : JavaRuntime.NormalizeHome(input);
-            if (home is not null && JavaRuntime.VersionOf(home) < JavaRuntime.RequiredFeatureVersion)
-                throw new ArgumentException(Strings.Java25Missing);
+            var input = GlobalJavaPath.Text;
+            var home = string.IsNullOrWhiteSpace(input) ? null : JavaRuntime.NormalizeHome(input);
+            if (home is not null)
+            {
+                JavaRuntime.RefreshDetection();
+                if (JavaRuntime.VersionOf(home) < JavaRuntime.RequiredFeatureVersion)
+                    throw new ArgumentException(Strings.Java25Missing);
+            }
+
             var settings = LauncherSettings.Load();
-            settings.GlobalJavaHome = home;
-            settings.Save();
+            if (settings.GlobalJavaHome != home)
+            {
+                settings.GlobalJavaHome = home;
+                settings.Save();
+            }
+
             RefreshJava();
+            ShowJavaInfo(InfoBarSeverity.Success, Strings.GlobalJavaSettingsApplied);
         }
         catch (Exception failure)
         {
-            ShowError(failure.Message);
+            ShowJavaInfo(InfoBarSeverity.Error, failure.Message);
         }
+    }
+
+    private void ShowJavaInfo(InfoBarSeverity severity, string message)
+    {
+        JavaInfo.Severity = severity;
+        JavaInfo.Message = message;
+        JavaInfo.IsOpen = true;
     }
 
     private void OpenLogClick(object sender, RoutedEventArgs e)

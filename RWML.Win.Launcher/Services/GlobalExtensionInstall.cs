@@ -28,8 +28,14 @@ internal static class GlobalExtensionInstall
         }
     }
 
-    internal static Task RunElevatedAsync(Uri index, BrowseItem item) =>
-        RunElevatedAsync([Argument, index.AbsoluteUri, item.Id, item.IsPreview ? item.Version : ""]);
+    internal static Task RunElevatedAsync(Uri index, string id, string previewVersion) =>
+        RunElevatedAsync([Argument, index.AbsoluteUri, id, previewVersion]);
+
+    internal static bool LooksLikeArchiveConflict(string message) =>
+        message.Contains("already exists", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("newer version", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("occupied", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("Replace", StringComparison.OrdinalIgnoreCase);
 
     internal static Task RunArchiveElevatedAsync(string action, string archive) =>
         RunElevatedAsync([ArchiveArgument, action, archive]);

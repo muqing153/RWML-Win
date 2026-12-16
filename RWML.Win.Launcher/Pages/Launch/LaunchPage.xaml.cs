@@ -11,7 +11,7 @@ using Rwml.Win.Core.Launch;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 
-namespace Rwml.Win.Launcher.Pages;
+namespace Rwml.Win.Launcher.Pages.Launch;
 
 public partial class LaunchPage : UserControl
 {
@@ -24,6 +24,8 @@ public partial class LaunchPage : UserControl
     private readonly System.Windows.Threading.DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _busy;
     internal bool IsActive => _busy;
+    internal bool CanRemove => !_busy && !_installingJar;
+    private string _displayedJavaPath = string.Empty;
     internal bool IsRunning { get; private set; }
     private LaunchMonitor? _activeLaunch;
     private bool _cancelled;
@@ -43,8 +45,6 @@ public partial class LaunchPage : UserControl
                 UpdateLog(_activeLaunch.RecentLog);
         };
         ApplyLabels();
-        UseGlobalJava.Checked += (_, _) => CustomJavaPanel.IsEnabled = false;
-        UseGlobalJava.Unchecked += (_, _) => CustomJavaPanel.IsEnabled = true;
         LoadGameDetails();
         Loaded += OnLoaded;
     }
@@ -55,11 +55,10 @@ public partial class LaunchPage : UserControl
 
         var game = LauncherSettings.Load().FindGame(_session.GameDirectory);
         GameTitle.Text = game?.Name ?? "Rusted Warfare";
-        UseGlobalJava.IsChecked = game?.JavaHome is null;
         _updatingExtensionSource = true;
         ExtensionSourceBox.SelectedIndex = game?.UseGlobalExtensions == true ? 1 : 0;
         _updatingExtensionSource = false;
-        GameJavaPath.Text = game?.JavaHome ?? string.Empty;
+        DisplayGameJava(game);
         JvmStatus.Text = string.Empty;
         JarStatus.Text = string.Empty;
         LoadJvm();
@@ -81,13 +80,15 @@ public partial class LaunchPage : UserControl
             settings.GameDirectory = _session.GameDirectory;
             settings.Save();
             _owner.ShowGames(_session.GameDirectory);
-            _window.UpdateGameLabel();
         }
         catch (Exception failure)
         {
             ShowError(failure.Message);
         }
     }
+
+    private async void RemoveGameClick(object sender, RoutedEventArgs e) =>
+        await _owner.RemoveGameAsync(_session.GameDirectory);
 
     private void ExtensionSourceChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -115,35 +116,73 @@ public partial class LaunchPage : UserControl
         RefreshAll();
     }
 
-    private void BrowseGameJavaClick(object sender, RoutedEventArgs e) =>
-        BrowseFolder(GameJavaPath, Strings.CustomJavaPath);
-
-    private void BrowseFolder(TextBox field, string title)
+    private void DisplayGameJava(GameProfile? game)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
-        if (Directory.Exists(field.Text)) dialog.InitialDirectory = field.Text;
-        if (dialog.ShowDialog(_window) == true) field.Text = dialog.FolderName;
+        var settings = LauncherSettings.Load();
+        var home = game?.JavaHome ?? settings.GlobalJavaHome
+            ?? JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? JavaRuntime.BestSystemHome(required: 1);
+        UseGlobalJava.IsChecked = game?.JavaHome is null;
+        GameJavaPath.IsReadOnly = UseGlobalJava.IsChecked == true;
+        BrowseGameJavaButton.IsEnabled = !GameJavaPath.IsReadOnly;
+        _displayedJavaPath = home ?? string.Empty;
+        GameJavaPath.Text = _displayedJavaPath;
+        GameJavaError.Text = string.Empty;
     }
 
-    private void SaveGameJavaClick(object sender, RoutedEventArgs e)
+    private void UseGlobalJavaClick(object sender, RoutedEventArgs e)
+    {
+        var useGlobal = UseGlobalJava.IsChecked == true;
+        GameJavaPath.IsReadOnly = useGlobal;
+        BrowseGameJavaButton.IsEnabled = !useGlobal;
+        SaveGameJava(useGlobal);
+    }
+
+    private void GameJavaPathLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (!GameJavaPath.IsReadOnly && GameJavaPath.Text != _displayedJavaPath)
+            SaveGameJava(false);
+    }
+
+    private void BrowseGameJavaClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.CustomJavaPath };
+        if (Directory.Exists(GameJavaPath.Text)) dialog.InitialDirectory = GameJavaPath.Text;
+        if (dialog.ShowDialog(_window) != true) return;
+        GameJavaPath.Text = dialog.FolderName;
+        SaveGameJava(false);
+    }
+
+    private void SaveGameJava(bool useGlobal)
     {
         try
         {
             var settings = LauncherSettings.Load();
             var game = settings.FindGame(_session.GameDirectory);
             if (game is null) return;
-            var home = UseGlobalJava.IsChecked == true ? null : JavaRuntime.NormalizeHome(GameJavaPath.Text);
+            if (!useGlobal && string.IsNullOrWhiteSpace(GameJavaPath.Text))
+                throw new ArgumentException(Strings.Java25Missing);
+            var home = useGlobal ? null : JavaRuntime.NormalizeHome(GameJavaPath.Text);
             if (home is not null && JavaRuntime.VersionOf(home) < JavaRuntime.RequiredFeatureVersion)
                 throw new ArgumentException(Strings.Java25Missing);
 
-            settings.Games[settings.Games.IndexOf(game)] = game with { JavaHome = home };
-            settings.Save();
-            GameJavaPath.Text = home ?? string.Empty;
+            var updated = game with { JavaHome = home };
+            if (updated != game)
+            {
+                settings.Games[settings.Games.IndexOf(game)] = updated;
+                settings.Save();
+            }
+            DisplayGameJava(updated);
             RefreshAll();
         }
         catch (Exception failure)
         {
-            ShowError(failure.Message);
+            GameJavaError.Text = failure.Message;
+            if (useGlobal)
+            {
+                GameJavaPath.IsReadOnly = false;
+                BrowseGameJavaButton.IsEnabled = true;
+                UseGlobalJava.IsChecked = false;
+            }
         }
     }
 
@@ -170,7 +209,7 @@ public partial class LaunchPage : UserControl
         if (_busy || _installingJar) return;
         var session = _session;
         _installingJar = true;
-        StartButton.IsEnabled = false;
+        UpdateStartAvailability();
         JarStatus.Text = Strings.GameJarWorking;
         try
         {
@@ -216,16 +255,28 @@ public partial class LaunchPage : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (GameExpander.IsExpanded && !_busy) RefreshAll();
+        RefreshInheritedJava();
+        if (!_busy) RefreshAll();
     }
 
     private void GameExpanded(object sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy) RefreshAll();
+        if (ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy)
+        {
+            RefreshInheritedJava();
+            RefreshAll();
+        }
+    }
+
+    private void RefreshInheritedJava()
+    {
+        if (UseGlobalJava.IsChecked == true)
+            DisplayGameJava(LauncherSettings.Load().FindGame(_session.GameDirectory));
     }
 
     internal void UpdateStartAvailability()
     {
+        RemoveGameButton.IsEnabled = CanRemove;
         if (!_busy)
             StartButton.IsEnabled = !_owner.IsActive && !_installingJar && _session.HasGameExecutable;
     }
@@ -352,7 +403,7 @@ public partial class LaunchPage : UserControl
             Width = 7,
             Height = 7,
             CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(0, 0, 6, 0),
+            Margin = new Thickness(0, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         if (brushKey is null)
@@ -364,8 +415,8 @@ public partial class LaunchPage : UserControl
             dot.SetResourceReference(Border.BackgroundProperty, brushKey);
         }
 
-        var text = new TextBlock { Text = label, FontSize = 12 };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        var text = new TextBlock { Text = label };
+        text.SetResourceReference(FrameworkElement.StyleProperty, "PillText");
         content.Children.Add(dot);
         content.Children.Add(text);
 
@@ -769,9 +820,6 @@ public partial class LaunchPage : UserControl
             return false;
         }
     }
-
-    private void OpenFolderClick(object sender, RoutedEventArgs e) =>
-        Open(_session.GameDirectory);
 
     private void OpenLogClick(object sender, RoutedEventArgs e)
     {

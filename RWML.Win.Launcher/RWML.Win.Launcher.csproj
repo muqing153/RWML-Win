@@ -23,8 +23,12 @@
       <DependentUpon>Strings.resx</DependentUpon>
     </Compile>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <Compile Remove="Pages\SettingsPage.xaml.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\RWML.Win.Core\RWML.Win.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Remove="Pages\SettingsPage.xaml" />
   </ItemGroup>
 </Project>

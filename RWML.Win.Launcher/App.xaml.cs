@@ -6,7 +6,6 @@ using System.Windows.Threading;
 
 using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
-using Rwml.Win.Launcher.Pages;
 using Rwml.Win.Launcher.Services;
 
 namespace Rwml.Win.Launcher;
@@ -90,7 +89,7 @@ public partial class App : Application
                     {
                         GlobalExtensionInstall.ManageArchive(action, archive);
                     }
-                    catch (IOException failure) when (action == "import" && ExtensionsPage.LooksLikeConflict(failure.Message))
+                    catch (IOException failure) when (action == "import" && GlobalExtensionInstall.LooksLikeArchiveConflict(failure.Message))
                     {
                         if (MessageBox.Show(Strings.ExtensionsReplaceConfirm, Strings.ExtensionsReplace,
                             MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)

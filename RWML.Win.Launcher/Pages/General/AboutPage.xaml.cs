@@ -7,7 +7,7 @@ using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 
-namespace Rwml.Win.Launcher.Pages;
+namespace Rwml.Win.Launcher.Pages.General;
 
 public partial class AboutPage : UserControl
 {

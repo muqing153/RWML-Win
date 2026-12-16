@@ -28,6 +28,7 @@ internal static class FluentDialogs
                 CloseButtonText = close,
                 Owner = owner ?? Application.Current?.MainWindow,
             };
+            box.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty, "AppTextFont");
             await box.ShowDialogAsync(showAsDialog: true).ConfigureAwait(true);
         }
         catch (Exception)
@@ -49,6 +50,7 @@ internal static class FluentDialogs
             CloseButtonText = cancel,
             Owner = owner ?? Application.Current?.MainWindow,
         };
+        box.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty, "AppTextFont");
         if (danger)
         {
             box.PrimaryButtonAppearance = ControlAppearance.Danger;

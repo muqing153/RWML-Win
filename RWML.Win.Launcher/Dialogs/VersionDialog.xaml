@@ -9,7 +9,7 @@
                  SizeToContent="Height"
                  ResizeMode="NoResize"
                  ShowInTaskbar="False"
-                 FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}"
+                 FontFamily="{StaticResource AppTextFont}" FontSize="14" UseLayoutRounding="True"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True">
     <Grid>
@@ -22,10 +22,10 @@
         <ui:TitleBar Grid.Row="0" Title="{x:Static loc:Strings.ExtensionsChooseVersion}"
                      ShowMinimize="False" ShowMaximize="False" ShowClose="False" />
 
-        <StackPanel Grid.Row="1" Margin="24,6,24,0">
+        <StackPanel Grid.Row="1" Margin="24,8,24,0">
             <TextBlock Text="{x:Static loc:Strings.ChooseOneArchiveForEveryExtension}"
-                       Style="{StaticResource Muted}"
-                       Margin="0,0,0,14" />
+                       Style="{StaticResource BodySecondary}"
+                       Margin="0,0,0,16" />
             <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="GroupsPanel" />
             </ScrollViewer>
@@ -34,17 +34,17 @@
         <StackPanel Grid.Row="2"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
-                    Margin="24,20,24,20">
+                    Margin="{StaticResource DialogInsets}">
             <ui:Button Content="{x:Static loc:Strings.CommonCancel}"
                     MinWidth="92"
-                    Padding="14,7"
+                    Padding="{StaticResource ControlPadding}"
                     IsCancel="True"
                     Click="CancelClick" />
             <ui:Button x:Name="AcceptButton"
                     Content="{x:Static loc:Strings.ExtensionsUseVersion}"
                     MinWidth="120"
-                    Padding="14,7"
-                    Margin="10,0,0,0"
+                    Padding="{StaticResource ControlPadding}"
+                    Margin="8,0,0,0"
                     IsDefault="True"
                     Appearance="Primary"
                     Click="AcceptClick" />

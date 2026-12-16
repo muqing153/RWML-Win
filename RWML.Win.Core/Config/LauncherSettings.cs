@@ -47,8 +47,7 @@ public sealed class LauncherSettings
             Path.TrimEndingDirectorySeparator(first), Path.TrimEndingDirectorySeparator(second),
             StringComparison.OrdinalIgnoreCase);
 
-    public GameProfile? DefaultGame => Games.FirstOrDefault(game => SameDirectory(game.Directory, GameDirectory))
-        ?? Games.FirstOrDefault();
+    public GameProfile? DefaultGame => Games.FirstOrDefault(game => SameDirectory(game.Directory, GameDirectory));
 
     public IEnumerable<GameProfile> OrderedGames()
     {

@@ -41,24 +41,18 @@ public partial class VersionDialog : FluentWindow
         {
             var card = new Border
             {
-                Style = (Style)FindResource("Card"),
-                Margin = new Thickness(0, 0, 0, 10),
-                Padding = new Thickness(14),
+                Style = (Style)FindResource("ListCard"),
             };
             var panel = new StackPanel();
-            panel.Children.Add(new WpfTextBlock
-            {
-                Text = group.Name,
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 14,
-            });
+            var heading = new WpfTextBlock { Text = group.Name };
+            heading.SetResourceReference(FrameworkElement.StyleProperty, "BodyStrong");
+            panel.Children.Add(heading);
             var identifier = new WpfTextBlock
             {
                 Text = group.Id,
-                FontSize = 11.5,
-                Margin = new Thickness(0, 2, 0, 8),
+                Margin = new Thickness(0, 4, 0, 8),
             };
-            identifier.SetResourceReference(WpfTextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            identifier.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
             panel.Children.Add(identifier);
 
             var radios = new List<RadioButton>();
@@ -69,7 +63,7 @@ public partial class VersionDialog : FluentWindow
                     Content = choice.Display,
                     Tag = choice,
                     GroupName = "version-" + group.Id,
-                    Margin = new Thickness(0, 2, 0, 2),
+                    Margin = new Thickness(0, 0, 0, 4),
                     IsChecked = choice.Selected,
                 };
                 radio.Checked += (_, _) => UpdateAccept();

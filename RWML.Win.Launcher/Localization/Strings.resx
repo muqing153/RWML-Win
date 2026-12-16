@@ -720,4 +720,25 @@ Java: {3}</value>
   <data name="LocalExtensions" xml:space="preserve">
     <value>Game extensions</value>
   </data>
+  <data name="ChooseDefaultGameBeforeImport" xml:space="preserve">
+    <value>Set a default game on the Play page before importing extensions.</value>
+  </data>
+  <data name="RemoveGame" xml:space="preserve">
+    <value>Remove from game list</value>
+  </data>
+  <data name="RemoveGameConfirm" xml:space="preserve">
+    <value>Remove {0} from the game list?</value>
+  </data>
+  <data name="ApplyGlobalJavaSettings" xml:space="preserve">
+    <value>Apply configuration</value>
+  </data>
+  <data name="GlobalJavaAutomatic" xml:space="preserve">
+    <value>Automatically select Java</value>
+  </data>
+  <data name="ApplyGlobalJavaAutomatic" xml:space="preserve">
+    <value>Apply the configuration to return to automatic Java selection.</value>
+  </data>
+  <data name="GlobalJavaSettingsApplied" xml:space="preserve">
+    <value>Global Java configuration applied.</value>
+  </data>
 </root>

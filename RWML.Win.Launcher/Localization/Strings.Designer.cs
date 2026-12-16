@@ -94,7 +94,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("AddGame", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Add a Rusted Warfare installation to get started..
         /// </summary>
@@ -103,7 +103,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("AddGameHint", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Acrylic blur.
         /// </summary>
@@ -265,13 +265,22 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ChangeGameJar", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Press Enter to apply a typed path. Changing the folder restarts the launcher..
         /// </summary>
         public static string ChangingTheFolderRestartsTheLauncher {
             get {
                 return ResourceManager.GetString("ChangingTheFolderRestartsTheLauncher", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set a default game on the Play page before importing extensions..
+        /// </summary>
+        public static string ChooseDefaultGameBeforeImport {
+            get {
+                return ResourceManager.GetString("ChooseDefaultGameBeforeImport", resourceCulture);
             }
         }
         
@@ -301,7 +310,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ChooseLocalGameJar", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Choose one archive for every extension that has several versions. The selection applies the next time the game starts..
         /// </summary>
@@ -409,7 +418,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("CustomJavaPath", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Default game.
         /// </summary>
@@ -418,7 +427,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("DefaultGame", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Default.
         /// </summary>
@@ -499,7 +508,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ExtensionCatalog", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Extension repository.
         /// </summary>
@@ -805,7 +814,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ExtensionSource", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Failed.
         /// </summary>
@@ -931,7 +940,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ExtensionsSelfDependency", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Extensions.
         /// </summary>
@@ -949,7 +958,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ExtensionsUnresolvedDependency", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Update.
         /// </summary>
@@ -998,7 +1007,187 @@ namespace Rwml.Win.Launcher.Localization {
         /// <summary>
         ///   Looks up a localized string similar to Other version.
         /// </summary>
-…1 lines truncated…
+        public static string ExtensionsVersionInactive {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionInactive", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Other version · disabled.
+        /// </summary>
+        public static string ExtensionsVersionInactiveDisabled {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionInactiveDisabled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Version selection required.
+        /// </summary>
+        public static string ExtensionsVersionPending {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionPending", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a version · disabled.
+        /// </summary>
+        public static string ExtensionsVersionPendingDisabled {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionPendingDisabled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use this version.
+        /// </summary>
+        public static string ExtensionsVersionSelected {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionSelected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selected · disabled.
+        /// </summary>
+        public static string ExtensionsVersionSelectedDisabled {
+            get {
+                return ResourceManager.GetString("ExtensionsVersionSelectedDisabled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Working.
+        /// </summary>
+        public static string ExtensionsWorking {
+            get {
+                return ResourceManager.GetString("ExtensionsWorking", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed.
+        /// </summary>
+        public static string Failed {
+            get {
+                return ResourceManager.GetString("Failed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game already running.
+        /// </summary>
+        public static string GameAlreadyRunning {
+            get {
+                return ResourceManager.GetString("GameAlreadyRunning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to game entry installed.
+        /// </summary>
+        public static string GameEntryInstalled {
+            get {
+                return ResourceManager.GetString("GameEntryInstalled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to not installed as game entry.
+        /// </summary>
+        public static string GameEntryNotInstalled {
+            get {
+                return ResourceManager.GetString("GameEntryNotInstalled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game exited with code {0}.
+        /// </summary>
+        public static string GameExitCode {
+            get {
+                return ResourceManager.GetString("GameExitCode", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game files verified.
+        /// </summary>
+        public static string GameFilesVerified {
+            get {
+                return ResourceManager.GetString("GameFilesVerified", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game folder.
+        /// </summary>
+        public static string GameFolder {
+            get {
+                return ResourceManager.GetString("GameFolder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This game folder has already been added..
+        /// </summary>
+        public static string GameFolderDuplicate {
+            get {
+                return ResourceManager.GetString("GameFolderDuplicate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installed RWML {0}..
+        /// </summary>
+        public static string GameJarInstalled {
+            get {
+                return ResourceManager.GetString("GameJarInstalled", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installing game-lib.jar….
+        /// </summary>
+        public static string GameJarWorking {
+            get {
+                return ResourceManager.GetString("GameJarWorking", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game library.
+        /// </summary>
+        public static string GameLibrary {
+            get {
+                return ResourceManager.GetString("GameLibrary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Game name.
+        /// </summary>
+        public static string GameName {
+            get {
+                return ResourceManager.GetString("GameName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A game with this name already exists..
+        /// </summary>
+        public static string GameNameDuplicate {
+            get {
+                return ResourceManager.GetString("GameNameDuplicate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Enter a name for this game..
+        /// </summary>
+        public static string GameNameRequired {
             get {
                 return ResourceManager.GetString("GameNameRequired", resourceCulture);
             }
@@ -1213,7 +1402,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("JavaSystemInstallFailed", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to System runtime.
         /// </summary>
@@ -1222,7 +1411,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("JavaSystemRuntime", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Upgrade to Java 25 or later.
         /// </summary>
@@ -1231,7 +1420,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("JavaUpgradeRequired", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Java .
         /// </summary>
@@ -1303,7 +1492,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherInstalled", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Launcher is not the game entry.
         /// </summary>
@@ -1312,7 +1501,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherIsNotTheGameEntry", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Initial heap (-Xms), MiB.
         /// </summary>
@@ -1321,7 +1510,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherJvmInitialHeap", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Enter positive whole numbers or leave fields blank. Initial heap cannot exceed maximum heap. Stack size must be at least 256 KiB..
         /// </summary>
@@ -1330,7 +1519,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherJvmInvalid", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Maximum heap (-Xmx), MiB.
         /// </summary>
@@ -1393,7 +1582,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherPreferencesRuntimeAndPaths", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Start game.
         /// </summary>
@@ -1402,7 +1591,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherStart", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to RWML-Win.
         /// </summary>
@@ -1411,7 +1600,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LauncherTitle", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Launch failed.
         /// </summary>
@@ -1456,7 +1645,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("LocalExtensions", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Native Windows launcher.
         /// </summary>
@@ -1636,7 +1825,25 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ReadyToPlay", resourceCulture);
             }
         }
-
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove from game list.
+        /// </summary>
+        public static string RemoveGame {
+            get {
+                return ResourceManager.GetString("RemoveGame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove {0} from the game list?.
+        /// </summary>
+        public static string RemoveGameConfirm {
+            get {
+                return ResourceManager.GetString("RemoveGameConfirm", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Repository.
         /// </summary>
@@ -1654,7 +1861,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("Restart", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Restart game?.
         /// </summary>
@@ -1663,7 +1870,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("RestartGame", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to The game will close and start again. Unsaved progress may be lost..
         /// </summary>
@@ -1672,7 +1879,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("RestartGameConfirmation", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Retry copy.
         /// </summary>
@@ -1753,7 +1960,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("SaveGameJava", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Select the Rusted Warfare game folder.
         /// </summary>
@@ -1771,7 +1978,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("SetDefaultGame", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Settings.
         /// </summary>
@@ -1834,7 +2041,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("StillNoJava25RuntimeInstall", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Still waiting for the game.
         /// </summary>
@@ -1843,7 +2050,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("StillWaitingForTheGame", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to System default.
         /// </summary>
@@ -1852,7 +2059,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("SystemDefault", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to system or cached runtime.
         /// </summary>
@@ -1933,7 +2140,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ThisInstallation", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Installed {0} → {1}.
         /// </summary>
@@ -1951,7 +2158,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("UpgradeSystemJava", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Use default.
         /// </summary>
@@ -1969,7 +2176,7 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("UseGlobalJava", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Using .
         /// </summary>
@@ -1996,5 +2203,9 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("WrapperInfo", resourceCulture);
             }
         }
+        public static string ApplyGlobalJavaSettings => ResourceManager.GetString("ApplyGlobalJavaSettings", resourceCulture)!;
+        public static string GlobalJavaAutomatic => ResourceManager.GetString("GlobalJavaAutomatic", resourceCulture)!;
+        public static string ApplyGlobalJavaAutomatic => ResourceManager.GetString("ApplyGlobalJavaAutomatic", resourceCulture)!;
+        public static string GlobalJavaSettingsApplied => ResourceManager.GetString("GlobalJavaSettingsApplied", resourceCulture)!;
     }
 }

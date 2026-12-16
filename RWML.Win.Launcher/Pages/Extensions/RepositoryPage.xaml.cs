@@ -10,7 +10,7 @@ using Rwml.Win.Core.Versions;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 
-namespace Rwml.Win.Launcher.Pages;
+namespace Rwml.Win.Launcher.Pages.Extensions;
 
 public partial class RepositoryPage : UserControl
 {

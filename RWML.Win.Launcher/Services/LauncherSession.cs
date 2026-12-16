@@ -141,7 +141,7 @@ public sealed class LauncherSession : IDisposable
             ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
         var forwarded = LaunchService.ForwardedArguments(arguments);
         var sessionMode = SteamLaunched(arguments) && !managerMode;
-        var gameDirectory = ResolveGameDirectory(explicitDirectory, executable, sessionMode || noLauncherMode);
+        var gameDirectory = ResolveGameDirectory(explicitDirectory, executable, sessionMode, noLauncherMode);
         var session = new LauncherSession(gameDirectory, sessionMode, managerMode, noLauncherMode,
             forwarded, []);
         LauncherCulture.Apply(session.LanguagePreference.Language);
@@ -205,54 +205,35 @@ public sealed class LauncherSession : IDisposable
 
     public void Dispose() => Repository.Dispose();
 
-    private static string ResolveGameDirectory(string? explicitDirectory, string launcherPath, bool requiresGame)
+    private static string ResolveGameDirectory(string? explicitDirectory, string launcherPath, bool sessionMode, bool noLauncherMode)
     {
         if (!string.IsNullOrWhiteSpace(explicitDirectory))
         {
             var full = Path.GetFullPath(explicitDirectory.Trim('"'));
             if (GameLocator.IsGameDirectory(full))
-            {
-                RememberExisting(full);
                 return full;
-            }
 
             throw new InvalidOperationException(
                 "The selected game directory does not contain " + GameLocator.JarName + " and "
                 + GameLocator.Executable + ":\n\n" + full);
         }
 
-        var installed = LaunchService.InstalledGameDirectory(launcherPath);
         var settings = LauncherSettings.Load();
-        var directory = (requiresGame ? installed : null)
-            ?? (GameLocator.IsGameDirectory(settings.GameDirectory) ? settings.GameDirectory : null)
-            ?? settings.Games.FirstOrDefault(game => GameLocator.IsGameDirectory(game.Directory))?.Directory
-            ?? installed
-            ?? (requiresGame ? GameLocator.Detect() : null);
-        if (directory is not null)
+        if (!sessionMode && !noLauncherMode)
         {
-            directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
-            RememberExisting(directory);
-            return directory;
+            var preferred = settings.DefaultGame;
+            return preferred is not null && GameLocator.IsGameDirectory(preferred.Directory)
+                ? preferred.Directory : string.Empty;
         }
 
-        if (requiresGame) throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
+        // Explicit Steam and headless launches still resolve their game directory without
+        // registering a game profile or changing the user's default.
+        var directory = LaunchService.InstalledGameDirectory(launcherPath)
+            ?? (GameLocator.IsGameDirectory(settings.GameDirectory) ? settings.GameDirectory : null)
+            ?? (noLauncherMode ? GameLocator.Detect() : null);
+        if (directory is not null) return directory;
+        if (noLauncherMode) throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
         return string.Empty;
-    }
-
-    private static void RememberExisting(string directory)
-    {
-        var settings = LauncherSettings.Load();
-        if (settings.FindGame(directory) is not null) return;
-
-        var name = Path.GetFileName(directory);
-        var unique = name;
-        for (var suffix = 2; settings.Games.Any(game =>
-                 game.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); suffix++)
-            unique = $"{name} ({suffix})";
-
-        settings.Games.Add(new GameProfile(unique, directory, JavaRuntime.BundledHome(directory)));
-        settings.GameDirectory ??= directory;
-        settings.Save();
     }
 
     private static string? Option(IReadOnlyList<string> arguments, string name)

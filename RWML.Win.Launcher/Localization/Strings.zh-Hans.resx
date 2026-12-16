@@ -720,4 +720,25 @@ Java：{3}</value>
   <data name="LocalExtensions" xml:space="preserve">
     <value>游戏内拓展</value>
   </data>
+  <data name="ChooseDefaultGameBeforeImport" xml:space="preserve">
+    <value>请先在启动页设置默认游戏，再导入拓展。</value>
+  </data>
+  <data name="RemoveGame" xml:space="preserve">
+    <value>从启动列表移除</value>
+  </data>
+  <data name="RemoveGameConfirm" xml:space="preserve">
+    <value>要移除「{0}」的启动记录吗？</value>
+  </data>
+  <data name="ApplyGlobalJavaSettings" xml:space="preserve">
+    <value>设置配置</value>
+  </data>
+  <data name="GlobalJavaAutomatic" xml:space="preserve">
+    <value>自动选择 Java</value>
+  </data>
+  <data name="ApplyGlobalJavaAutomatic" xml:space="preserve">
+    <value>点击「设置配置」后，将自动选择 Java。</value>
+  </data>
+  <data name="GlobalJavaSettingsApplied" xml:space="preserve">
+    <value>全局 Java 配置已应用。</value>
+  </data>
 </root>

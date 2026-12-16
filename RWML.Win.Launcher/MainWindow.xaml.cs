@@ -7,7 +7,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Rwml.Win.Core.Config;
-using Rwml.Win.Launcher.Pages;
+using Rwml.Win.Launcher.Pages.Extensions;
+using Rwml.Win.Launcher.Pages.General;
+using Rwml.Win.Launcher.Pages.Launch;
 using Rwml.Win.Launcher.Services;
 using Wpf.Ui.Abstractions;
 using Wpf.Ui.Appearance;
@@ -177,13 +179,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         return session;
     }
 
-    internal void UpdateGameLabel()
-    {
-        var game = LauncherSettings.Load().DefaultGame;
-        SidebarGame.Text = game?.Name ?? string.Empty;
-        SidebarGame.ToolTip = game?.Directory;
-    }
-
     internal void RefreshExtensionSections()
     {
         if (_pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsLoaded: true } page)
@@ -243,7 +238,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         WindowChrome.Content = Title;
         BrandTitle.Text = Strings.LauncherBrandName;
         BrandSubtitle.Text = Strings.NativeWindowsLauncher;
-        UpdateGameLabel();
         SidebarVersion.Text = "RWML Win " + _session.WrapperVersion;
 
         LaunchNav.Content = Strings.Play;

@@ -5,7 +5,7 @@ using Rwml.Win.Core.Extensions;
 using Rwml.Win.Core.Repository;
 using Rwml.Win.Core.Versions;
 
-namespace Rwml.Win.Launcher.Services;
+namespace Rwml.Win.Launcher.Pages.Extensions;
 
 /// <summary>
 /// One installed archive row. Missing archives are represented with an empty ID.

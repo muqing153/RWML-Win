@@ -3,9 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
-            <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitle}" Margin="0,0,0,18" />
+    <ScrollViewer Margin="24,20,24,20" VerticalScrollBarVisibility="Auto">
+        <StackPanel Style="{StaticResource ScrollablePageContent}" MaxWidth="980" HorizontalAlignment="Stretch">
+            <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.ReadyToPlay}"
+                       Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
 
             <Border Style="{StaticResource Card}" Padding="24">
                 <StackPanel>
@@ -15,21 +16,19 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel>
-                            <TextBlock x:Name="GameTitle"
-                                       Text="Rusted Warfare"
-                                       FontSize="30"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <WrapPanel x:Name="BadgePanel" Margin="0,14,0,0" />
-                        </StackPanel>
+                        <TextBlock x:Name="GameTitle" Text="Rusted Warfare"
+                                   FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="28,0,0,0">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
                             <ui:Button x:Name="StartButton"
+                                    Content="{x:Static loc:Strings.LauncherStart}"
                                     Appearance="Primary"
-                                    MinWidth="184"
+                                    Height="40" MinWidth="148" Padding="16,0"
+                                    HorizontalAlignment="Right"
                                     Click="StartClick" />
-                            <TextBlock x:Name="StartHint" Margin="0,8,0,0" MaxWidth="210" TextAlignment="Center">
+                            <TextBlock x:Name="StartHint" Margin="0,8,0,0" MaxWidth="200" TextAlignment="Right">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
                                         <Style.Triggers>
@@ -42,6 +41,7 @@
                             </TextBlock>
                         </StackPanel>
                     </Grid>
+                    <WrapPanel x:Name="BadgePanel" Margin="0,16,0,0" />
                     <StackPanel x:Name="LoadingPanel" Visibility="Collapsed" Margin="0,20,0,0">
                         <DockPanel Margin="0,0,0,10">
                             <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontWeight="SemiBold"
@@ -69,7 +69,7 @@
 
             <Border x:Name="NoticeBorder"
                     Style="{StaticResource Card}"
-                    Margin="0,14,0,0"
+                    Margin="0,16,0,0"
                     Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -88,34 +88,37 @@
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock x:Name="JvmTitle" Text="{x:Static loc:Strings.LauncherJvmOptions}" Style="{StaticResource SectionTitle}" />
                     <Grid Margin="0,12,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Margin="0,0,12,0">
-                            <TextBlock x:Name="MaxHeapLabel" Text="{x:Static loc:Strings.LauncherJvmMaxHeap}" Style="{StaticResource Muted}" />
-                            <ui:TextBox x:Name="MaxHeapBox" Margin="0,6,0,0"
-                                        PlaceholderText="{x:Static loc:Strings.DefaultValue}"
-                                        AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmMaxHeap}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                            <TextBlock x:Name="InitialHeapLabel" Text="{x:Static loc:Strings.LauncherJvmInitialHeap}" Style="{StaticResource Muted}" />
-                            <ui:TextBox x:Name="InitialHeapBox" Margin="0,6,0,0"
-                                        PlaceholderText="{x:Static loc:Strings.DefaultValue}"
-                                        AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmInitialHeap}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock x:Name="StackLabel" Text="{x:Static loc:Strings.LauncherJvmThreadStack}" Style="{StaticResource Muted}" />
-                            <ui:TextBox x:Name="StackBox" Margin="0,6,0,0"
-                                        PlaceholderText="{x:Static loc:Strings.DefaultValue}"
-                                        AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmThreadStack}" />
-                        </StackPanel>
+                        <TextBlock x:Name="MaxHeapLabel" Text="{x:Static loc:Strings.LauncherJvmMaxHeap}"
+                                   Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                        <TextBlock x:Name="InitialHeapLabel" Grid.Column="2" Text="{x:Static loc:Strings.LauncherJvmInitialHeap}"
+                                   Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                        <TextBlock x:Name="StackLabel" Grid.Column="4" Text="{x:Static loc:Strings.LauncherJvmThreadStack}"
+                                   Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                        <ui:TextBox x:Name="MaxHeapBox" Grid.Row="1" MinHeight="36"
+                                    PlaceholderText="{x:Static loc:Strings.DefaultValue}"
+                                    AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmMaxHeap}" />
+                        <ui:TextBox x:Name="InitialHeapBox" Grid.Row="1" Grid.Column="2" MinHeight="36"
+                                    PlaceholderText="{x:Static loc:Strings.DefaultValue}"
+                                    AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmInitialHeap}" />
+                        <ui:TextBox x:Name="StackBox" Grid.Row="1" Grid.Column="4" MinHeight="36"
+                                    PlaceholderText="{x:Static loc:Strings.DefaultValue}"
+                                    AutomationProperties.Name="{x:Static loc:Strings.LauncherJvmThreadStack}" />
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
@@ -128,25 +131,17 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Name="PathsTitle" Text="{x:Static loc:Strings.Installation}" Style="{StaticResource SectionTitle}" />
-                            <TextBlock x:Name="GamePathText" Style="{StaticResource Muted}" Margin="0,6,0,0" />
-                            <TextBlock x:Name="JavaPathText" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                            <ui:Button x:Name="OpenFolderButton" Content="{x:Static loc:Strings.OpenGameFolder}" Padding="14,7" Margin="0,0,8,0"
-                                    Click="OpenFolderClick" />
-                            <ui:Button x:Name="OpenLogButton" Content="{x:Static loc:Strings.OpenLog}" Padding="14,7" Click="OpenLogClick" />
-                        </StackPanel>
-                    </Grid>
-
+                    <TextBlock x:Name="PathsTitle" Text="{x:Static loc:Strings.Installation}" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="GamePathText" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                    <TextBlock x:Name="JavaPathText" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button x:Name="OpenFolderButton" Content="{x:Static loc:Strings.OpenGameFolder}"
+                                   Padding="14,7" Margin="0,0,8,4" Click="OpenFolderClick" />
+                        <ui:Button x:Name="OpenLogButton" Content="{x:Static loc:Strings.OpenLog}"
+                                   Padding="14,7" Margin="0,0,0,4" Click="OpenLogClick" />
+                    </WrapPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

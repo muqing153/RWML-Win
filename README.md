@@ -159,15 +159,21 @@ dotnet build RWML.Win.Setup/RWML.Win.Setup.csproj
 
 Setup 项目在编译前会自动把启动器发布为单文件并打包成 `RWML.Win.Setup/obj/payload/rwmlpayload.launcher.zip` 嵌入自身，因此单独 `dotnet build` 也能得到可用的安装程序（首次构建会多花一点时间，之后命中缓存会跳过）。启动器源码变更后会自动重新打包。该缓存位于中间目录，`dotnet clean` 后会自动重建，仓库根目录不会残留构建产物。
 
-安装器用一个发布配置构建，启动器（以及可选的引擎）全部嵌入同一个 exe，产物在根目录 `public/`：
+在 Rider 中重新加载项目后，从运行配置下拉菜单选择 `Setup` 或 `Setup-net` 并运行。两个配置都发布 Release、win-x64 单文件到仓库根目录的 `public/`。
+
+| Rider 发布配置 | 产物 | .NET 10 Desktop Runtime |
+| --- | --- | --- |
+| `Setup` | `public/RWML-Setup.exe` | 使用目标机器已安装的 x64 运行时 |
+| `Setup-net` | `public/RWML-Setup-net.exe` | Setup 自带 .NET，可以在未安装运行时的机器上启动。如果启动器需要的系统运行时缺失，Setup 会从微软下载安装、显示进度，再打开 RWML 安装界面。首次安装运行时需要联网和管理员授权 |
+
+这两个 Rider 发布配置也可以从命令行运行。
 
 ```powershell
 dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -p:PublishProfile=Setup
+dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -p:PublishProfile=Setup-net
 ```
 
-Rider 中在运行配置里选择 `Setup` 发布配置即可，效果与上面的命令一致。要让安装程序**内置 RWML 引擎、离线安装**，在 `RWML.Win.Setup/Properties/PublishProfiles/Setup.pubxml` 里临时加 `<GameLibPath>D:\build\game-lib.jar</GameLibPath>`，或在发布命令上追加 `-p:GameLibPath=D:\build\game-lib.jar`（`game-lib.jar` 从 RWML 发行版下载）。
-
-配置位于 `RWML.Win.Setup/Properties/PublishProfiles/Setup.pubxml`：Release、win-x64、framework-dependent 单文件，输出到仓库根目录 `..\public\`，发布后自动清理符号文件。产物为 `public/RWML-Setup.exe`（目标机需 .NET 10 Desktop Runtime），`public/` 已加入 `.gitignore`。不内置引擎时安装器运行时从 GitHub 下载。
+两个版本都包含启动器。要同时内置 RWML 引擎，可在对应的 `RWML.Win.Setup/Properties/PublishProfiles/*.pubxml` 文件内设置 `<GameLibPath>D:\build\game-lib.jar</GameLibPath>`，或在对应的发布命令后追加 `-p:GameLibPath=D:\build\game-lib.jar`。未内置时，Setup 会从 GitHub 下载引擎。
 
 ## 运行时数据
 

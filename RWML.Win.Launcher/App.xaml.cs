@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 
+using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 
@@ -11,6 +12,7 @@ namespace Rwml.Win.Launcher;
 
 public partial class App : Application
 {
+    internal const string InstallSystemJavaArgument = "--rwml-install-system-java";
     private LauncherSession? _session;
     private EventWaitHandle? _activation;
     private RegisteredWaitHandle? _listener;
@@ -48,6 +50,21 @@ public partial class App : Application
 
         try
         {
+            if (e.Args is [InstallSystemJavaArgument])
+            {
+                try
+                {
+                    await JavaRuntime.InstallSystemAsync();
+                    Shutdown(0);
+                }
+                catch (Exception failure)
+                {
+                    MessageBox.Show(failure.Message, "RWML · Java");
+                    Shutdown(1);
+                }
+                return;
+            }
+
             if (!AcquireInstance())
             {
                 Shutdown(0);

@@ -4,6 +4,9 @@ using System.Windows;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Core.Setup;
 using Rwml.Win.Setup.Services;
+#if SETUP_INSTALL_DESKTOP_RUNTIME
+using Rwml.Win.Setup.Dialogs;
+#endif
 
 namespace Rwml.Win.Setup;
 
@@ -43,8 +46,21 @@ public partial class App : Application
             return;
         }
 
+#if SETUP_INSTALL_DESKTOP_RUNTIME
+        if (!DesktopRuntimeInstaller.IsInstalled())
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (new DesktopRuntimeWindow().ShowDialog() != true)
+            {
+                Shutdown(1);
+                return;
+            }
+        }
+#endif
+
         var window = new SetupWindow();
         MainWindow = window;
+        ShutdownMode = ShutdownMode.OnLastWindowClose;
         window.Show();
     }
 

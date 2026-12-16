@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
+    <ScrollViewer Margin="24,20,24,20" VerticalScrollBarVisibility="Auto">
+        <StackPanel Style="{StaticResource ScrollablePageContent}" MaxWidth="980" HorizontalAlignment="Stretch">
             <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.Settings}" Style="{StaticResource PageTitle}" />
             <TextBlock x:Name="PageSubtitle" Text="{x:Static loc:Strings.LauncherPreferencesRuntimeAndPaths}" Style="{StaticResource Muted}" Margin="0,6,0,18" />
 
@@ -59,10 +59,9 @@
                 <StackPanel>
                     <TextBlock x:Name="JavaTitle" Text="{x:Static loc:Strings.JavaRuntime}" Style="{StaticResource SectionTitle}" />
                     <TextBlock x:Name="JavaStatus" Style="{StaticResource Muted}" Margin="0,6,0,0" />
-                    <TextBlock x:Name="JavaHint" Text="{x:Static loc:Strings.RWMLNeedsJava25InstallingIt}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-
+                  
                     <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <ui:Button x:Name="ProvisionButton" Content="{x:Static loc:Strings.InstallJava25NextToThe}" Padding="16,7"
+                        <ui:Button x:Name="ProvisionButton" Padding="16,7"
                                 Appearance="Primary" Click="ProvisionClick" />
                         <ui:Button x:Name="DetectButton" Content="{x:Static loc:Strings.DetectInstalledRuntimes}" Margin="8,0,0,0" Padding="16,7"
                                 Click="DetectClick" />
@@ -80,15 +79,32 @@
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock x:Name="FolderTitle" Text="{x:Static loc:Strings.GameFolder}" Style="{StaticResource SectionTitle}" />
-                    <TextBlock x:Name="FolderPath" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox x:Name="FolderPath" PreviewKeyDown="FolderPathKeyDown"
+                                    AutomationProperties.Name="{x:Static loc:Strings.GameFolder}" />
+                        <ui:Button x:Name="ChangeFolderButton" Grid.Column="1" Margin="8,0,0,0" Padding="9"
+                                   ToolTip="{x:Static loc:Strings.ChooseFolder}"
+                                   AutomationProperties.Name="{x:Static loc:Strings.ChooseFolder}"
+                                   Click="ChangeFolderClick">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="16" Text="&#xE8B7;" />
+                        </ui:Button>
+                        <ui:Button x:Name="OpenGameButton" Grid.Column="2" Margin="8,0,0,0" Padding="9"
+                                   ToolTip="{x:Static loc:Strings.OpenGameFolder}"
+                                   AutomationProperties.Name="{x:Static loc:Strings.OpenGameFolder}"
+                                   Click="OpenGameClick">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="16" Text="&#xE838;" />
+                        </ui:Button>
+                    </Grid>
                     <TextBlock x:Name="FolderHint" Text="{x:Static loc:Strings.ChangingTheFolderRestartsTheLauncher}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <ui:Button x:Name="ChangeFolderButton" Content="{x:Static loc:Strings.ChooseFolder}" Padding="16,7" Click="ChangeFolderClick" />
-                        <ui:Button x:Name="OpenDataButton" Content="{x:Static loc:Strings.OpenDataFolder}" Margin="8,0,0,0" Padding="16,7"
-                                Click="OpenDataClick" />
-                        <ui:Button x:Name="OpenGameButton" Content="{x:Static loc:Strings.OpenGameFolder}" Margin="8,0,0,0" Padding="16,7"
-                                Click="OpenGameClick" />
-                    </StackPanel>
+                    <ui:Button x:Name="OpenDataButton" Content="{x:Static loc:Strings.OpenDataFolder}"
+                               HorizontalAlignment="Left" Margin="0,14,0,0" Padding="16,7" Click="OpenDataClick" />
                 </StackPanel>
             </Border>
 

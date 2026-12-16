@@ -37,7 +37,7 @@
     <value>{0} extensions · generated {1} · {2}</value>
   </data>
   <data name="ChangingTheFolderRestartsTheLauncher" xml:space="preserve">
-    <value>Changing the folder restarts the launcher. Extensions and saves stay where they are.</value>
+    <value>Press Enter to apply a typed path. Changing the folder restarts the launcher.</value>
   </data>
   <data name="ChooseFolder" xml:space="preserve">
     <value>Choose folder</value>
@@ -309,6 +309,15 @@
   <data name="GameReady" xml:space="preserve">
     <value>Game ready</value>
   </data>
+  <data name="Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="RestartGame" xml:space="preserve">
+    <value>Restart game?</value>
+  </data>
+  <data name="RestartGameConfirmation" xml:space="preserve">
+    <value>The game will close and start again. Unsaved progress may be lost.</value>
+  </data>
   <data name="GameRunning" xml:space="preserve">
     <value>Game running</value>
   </data>
@@ -337,7 +346,7 @@ Java: {3}</value>
     <value>Java 25 missing</value>
   </data>
   <data name="Java25WillBeDownloadedFrom" xml:space="preserve">
-    <value>Java 25 will be downloaded from Adoptium and installed under the game folder. Continue?</value>
+    <value>Temurin Java 25 will be installed for all users and set as the default Java in JAVA_HOME and Path. Administrator approval is required.</value>
   </data>
   <data name="JavaNotFoundYet" xml:space="preserve">
     <value>not found yet</value>
@@ -347,6 +356,21 @@ Java: {3}</value>
   </data>
   <data name="JavaRuntime" xml:space="preserve">
     <value>Java runtime</value>
+  </data>
+  <data name="InstallSystemJava" xml:space="preserve">
+    <value>Install Java 25 system-wide</value>
+  </data>
+  <data name="UpgradeSystemJava" xml:space="preserve">
+    <value>Upgrade to Java 25</value>
+  </data>
+  <data name="JavaSystemRuntime" xml:space="preserve">
+    <value>System runtime</value>
+  </data>
+  <data name="JavaUpgradeRequired" xml:space="preserve">
+    <value>Upgrade to Java 25 or later</value>
+  </data>
+  <data name="JavaSystemInstallFailed" xml:space="preserve">
+    <value>Could not install or activate Java 25 system-wide.</value>
   </data>
   <data name="JavaVersionLabel" xml:space="preserve">
     <value>Java </value>
@@ -481,7 +505,7 @@ Java: {3}</value>
     <value>Thanks to the RWPP Team for RWML and RWPP.</value>
   </data>
   <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
-    <value>RWML needs Java 25. Installing it next to the game avoids a download on the next launch.</value>
+    <value>RWML requires Java 25 or later.</value>
   </data>
   <data name="RWMLOnGitHub" xml:space="preserve">
     <value>RWML on GitHub</value>

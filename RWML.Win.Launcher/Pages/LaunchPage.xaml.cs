@@ -24,6 +24,7 @@ public partial class LaunchPage : UserControl
     internal bool IsRunning { get; private set; }
     private LaunchMonitor? _activeLaunch;
     private bool _cancelled;
+    private bool _restartRequested;
     private CancellationTokenSource? _preparation;
     private bool _loaded;
 
@@ -112,7 +113,7 @@ public partial class LaunchPage : UserControl
             StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
         }
 
-        StartButton.IsEnabled = !_busy && _session.HasGameExecutable;
+        if (!_busy) StartButton.IsEnabled = _session.HasGameExecutable;
     }
 
     private void RefreshBadges(IReadOnlyList<ExtensionEntry> entries, string? java)
@@ -230,7 +231,11 @@ public partial class LaunchPage : UserControl
 
     private async void StartClick(object sender, RoutedEventArgs e)
     {
-        if (IsRunning) return;
+        if (IsRunning)
+        {
+            await ConfirmRestartAsync();
+            return;
+        }
         if (_busy)
         {
             if (_activeLaunch is null)
@@ -253,24 +258,69 @@ public partial class LaunchPage : UserControl
             return;
         }
 
-        if (!TrySaveJvm(notify: false))
+        if (!CanStartGame()) return;
+
+        do
         {
-            return;
+            _restartRequested = false;
+            await RunGameAsync();
         }
+        while (_restartRequested);
+    }
+
+    private async Task ConfirmRestartAsync()
+    {
+        if (_activeLaunch is not { } monitor || !StartButton.IsEnabled) return;
+
+        StartButton.IsEnabled = false;
+        try
+        {
+            if (!await FluentDialogs.ConfirmAsync(_window, Strings.RestartGame,
+                Strings.RestartGameConfirmation, Strings.Restart, Strings.CommonCancel, danger: true))
+            {
+                return;
+            }
+
+            if (_activeLaunch != monitor || monitor.Process.HasExited || !CanStartGame()) return;
+            if (_activeLaunch != monitor || monitor.Process.HasExited) return;
+
+            monitor.Process.Kill(entireProcessTree: true);
+            _restartRequested = true;
+        }
+        catch (Exception failure)
+        {
+            ShowError(failure.Message);
+        }
+        finally
+        {
+            if (_activeLaunch == monitor && !_restartRequested)
+            {
+                StartButton.IsEnabled = true;
+            }
+        }
+    }
+
+    private bool CanStartGame()
+    {
+        if (!TrySaveJvm(notify: false)) return false;
 
         if (_session.Library.VersionSelectionRequired && !ResolveVersions())
         {
             RefreshAll();
-            return;
+            return false;
         }
 
         if (!_session.HasGameExecutable)
         {
             ShowError(Strings.RustedWarfare64ExeWasNot);
-            return;
+            return false;
         }
 
+        return true;
+    }
 
+    private async Task RunGameAsync()
+    {
         var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
         var configuration = ConfigurationKey(snapshot);
         void RecordResult(LoadState result)
@@ -288,6 +338,7 @@ public partial class LaunchPage : UserControl
         _busy = true;
         _cancelled = false;
         StartButton.Content = Strings.CancelLaunch;
+        StartButton.IsEnabled = true;
         LoadingPanel.Visibility = Visibility.Visible;
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.Value = 0;
@@ -367,16 +418,18 @@ public partial class LaunchPage : UserControl
             }
 
             RecordResult(LoadState.Passed);
+            var keepOpen = LauncherSettings.Load().KeepLauncherOpen;
             IsRunning = true;
             LoadingPanel.Visibility = Visibility.Collapsed;
-            StartButton.IsEnabled = false;
-            StartButton.Content = Strings.GameRunning;
+            StartButton.IsEnabled = keepOpen;
+            StartButton.Content = keepOpen ? Strings.Restart : Strings.GameRunning;
             PageTitle.Text = Strings.Playing;
-            var keepOpen = LauncherSettings.Load().KeepLauncherOpen;
             if (!keepOpen) _window.Hide();
 
             var exitCode = await monitor.Completion;
             IsRunning = false;
+            if (_restartRequested) return;
+
             if (exitCode != 0)
             {
                 RecordResult(LoadState.Failed);
@@ -407,6 +460,7 @@ public partial class LaunchPage : UserControl
         }
         catch (Exception failure)
         {
+            _restartRequested = false;
             _session.Log("Launch failed: " + failure);
             RecordResult(LoadState.Failed);
             ShowLaunchFailure(failure.ToString());
@@ -418,8 +472,9 @@ public partial class LaunchPage : UserControl
             _preparation = null;
             _activeLaunch = null;
             _busy = false;
+            PageTitle.Text = Strings.ReadyToPlay;
             StartButton.Content = Strings.LauncherStart;
-            StartButton.IsEnabled = _session.HasGameExecutable;
+            StartButton.IsEnabled = !_restartRequested && _session.HasGameExecutable;
         }
     }
 

@@ -9,18 +9,16 @@ using Microsoft.Win32;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Launcher.Pages;
 using Rwml.Win.Launcher.Services;
+using Wpf.Ui.Abstractions;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
-using WpfTextBlock = System.Windows.Controls.TextBlock;
 
 namespace Rwml.Win.Launcher;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 {
     private readonly LauncherSession _session;
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
-    private string _current;
-    private bool _ready;
     private LauncherTheme _theme;
     private LauncherBackdrop _backdrop;
     private HwndSource? _appearanceSource;
@@ -30,12 +28,13 @@ public partial class MainWindow : FluentWindow
     public MainWindow(LauncherSession session)
     {
         _session = session;
-        _current = session.ManagerMode ? "extensions" : "launch";
         InitializeComponent();
+        WindowChrome.ContentTemplate = (DataTemplate)FindResource("WindowTitleBarTemplate");
         ApplyAppearance(LauncherSettings.Load());
         ApplyLanguage();
-        _ready = true;
-        ShowPage(_current);
+        RootNavigation.SetPageProviderService(this);
+        RootNavigation.ApplyTemplate();
+        Navigate(session.ManagerMode ? "extensions" : "launch");
     }
 
     public LauncherSession Session => _session;
@@ -150,17 +149,17 @@ public partial class MainWindow : FluentWindow
 
     public void RefreshUi()
     {
-        var current = _current;
+        var current = RootNavigation.SelectedItem?.TargetPageType;
         ApplyLanguage();
         // Language changes rebuild page labels; drop cached instances so they pick up the new text.
         // Preserve the live process, cancellation controls and progress when changing languages.
         var active = GameActive ? _pages["launch"] : null;
         _pages.Clear();
         if (active is not null) _pages["launch"] = active;
-        ShowPage(current);
+        if (current is not null) RootNavigation.ReplaceContent(current);
     }
 
-    public void Navigate(string key) => ShowPage(key);
+    public void Navigate(string key) => RootNavigation.Navigate(key);
 
     private string[] GetExtensionArchives(DragEventArgs e)
     {
@@ -202,71 +201,35 @@ public partial class MainWindow : FluentWindow
 
     internal Task ImportExtensionArchivesAsync(string[] archives)
     {
-        ShowPage("extensions");
-        return ((ExtensionsPage)PageHost.Content).ImportFilesAsync(archives);
+        Navigate("extensions");
+        return ((ExtensionsPage)_pages["extensions"]).ImportFilesAsync(archives);
     }
 
     private void ApplyLanguage()
     {
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
-        var title = Strings.LauncherTitle;
-        Title = title;
-        WindowTitleBar.Title = title;
+        Title = Strings.LauncherTitle;
+        WindowChrome.Content = Title;
         BrandTitle.Text = Strings.LauncherBrandName;
         BrandSubtitle.Text = Strings.NativeWindowsLauncher;
         SidebarGame.Text = Path.GetFileName(_session.GameDirectory);
         SidebarGame.ToolTip = _session.GameDirectory;
         SidebarVersion.Text = "RWML Win " + _session.WrapperVersion;
 
-        NavPanel.Children.Clear();
-        AddNav("launch", SymbolRegular.Play24, Strings.Play);
-        AddNav("extensions", SymbolRegular.PuzzleCube24, Strings.ExtensionsTitle);
-        AddNav("repository", SymbolRegular.ArrowDownload24, Strings.Repository);
-        AddNav("settings", SymbolRegular.Settings24, Strings.Settings);
-        AddNav("about", SymbolRegular.Info24, Strings.About);
+        LaunchNav.Content = Strings.Play;
+        ExtensionsNav.Content = Strings.ExtensionsTitle;
+        RepositoryNav.Content = Strings.Repository;
+        SettingsNav.Content = Strings.Settings;
+        AboutNav.Content = Strings.About;
     }
 
-    private void AddNav(string key, SymbolRegular symbol, string label)
+    object? INavigationViewPageProvider.GetPage(Type pageType)
     {
-        var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new SymbolIcon
-        {
-            Symbol = symbol,
-            FontSize = 17,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-        content.Children.Add(new WpfTextBlock
-        {
-            Text = label,
-            Margin = new Thickness(10, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var item = RootNavigation.MenuItems.OfType<NavigationViewItem>()
+            .FirstOrDefault(item => item.TargetPageType == pageType);
+        if (item is null) return null;
+        var key = item.TargetPageTag;
 
-        var button = new RadioButton
-        {
-            GroupName = "RwmlNav",
-            Style = (Style)FindResource("NavItem"),
-            Content = content,
-            Tag = key,
-            IsChecked = key == _current,
-        };
-        button.Click += (_, _) => ShowPage(key);
-        NavPanel.Children.Add(button);
-    }
-
-    private void ShowPage(string key)
-    {
-        if (!_ready)
-        {
-            _current = key;
-            return;
-        }
-
-        _current = key;
-        foreach (var button in NavPanel.Children.OfType<RadioButton>())
-        {
-            button.IsChecked = Equals(button.Tag, key);
-        }
         // Keep one instance per page so switching away and back preserves install progress,
         // entered fields, loaded catalogs and search text.
         if (!_pages.TryGetValue(key, out var page))
@@ -282,6 +245,6 @@ public partial class MainWindow : FluentWindow
             _pages[key] = page;
         }
 
-        PageHost.Content = page;
+        return page;
     }
 }

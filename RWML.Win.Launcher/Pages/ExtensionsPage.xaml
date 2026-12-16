@@ -3,15 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <Grid>
+    <Grid Margin="24,20,24,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <StackPanel>
-            <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.ExtensionsTitle}" Style="{StaticResource PageTitle}" />
-            <TextBlock x:Name="PageSubtitle" Text="{x:Static loc:Strings.ExtensionsNextLaunch}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+            <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.ExtensionsTitle}"
+                       Style="{StaticResource PageTitle}" />
         </StackPanel>
 
         <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,12,0,0" SelectionChanged="TabChanged">
@@ -30,14 +30,20 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ui:TextBox x:Name="InstalledSearch" ToolTip="{x:Static loc:Strings.ExtensionsSearch}" Width="280" HorizontalAlignment="Left"
-                                 TextChanged="InstalledSearchChanged" />
-                        <ui:Button x:Name="ImportButton" ToolTip="{x:Static loc:Strings.DropJARExtensionsOrZIPExtension}" Content="{x:Static loc:Strings.ExtensionsImport}" Grid.Column="1" Margin="10,0,0,0" Padding="14,7"
-                                Click="ImportClick" />
-                        <ui:Button x:Name="RefreshButton" Content="{x:Static loc:Strings.ExtensionsRefresh}" Grid.Column="2" Margin="8,0,0,0" Padding="14,7"
-                                Click="RefreshClick" />
-                        <ui:Button x:Name="OpenExtensionsButton" Content="{x:Static loc:Strings.OpenFolder}" Grid.Column="3" Margin="8,0,0,0" Padding="14,7"
-                                Click="OpenExtensionsClick" />
+                        <ui:TextBox x:Name="InstalledSearch" ToolTip="{x:Static loc:Strings.ExtensionsSearch}"
+                                    Width="280" HorizontalAlignment="Left"
+                                    TextChanged="InstalledSearchChanged" />
+                        <ui:Button x:Name="ImportButton"
+                                   ToolTip="{x:Static loc:Strings.DropJARExtensionsOrZIPExtension}"
+                                   Content="{x:Static loc:Strings.ExtensionsImport}" Grid.Column="1" Margin="10,0,0,0"
+                                   Padding="14,7"
+                                   Click="ImportClick" />
+                        <ui:Button x:Name="RefreshButton" Content="{x:Static loc:Strings.ExtensionsRefresh}"
+                                   Grid.Column="2" Margin="8,0,0,0" Padding="14,7"
+                                   Click="RefreshClick" />
+                        <ui:Button x:Name="OpenExtensionsButton" Content="{x:Static loc:Strings.OpenFolder}"
+                                   Grid.Column="3" Margin="8,0,0,0" Padding="14,7"
+                                   Click="OpenExtensionsClick" />
                     </Grid>
 
                     <Border x:Name="InstalledNotice" Grid.Row="1"
@@ -50,13 +56,15 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="InstalledNoticeText" TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
-                            <ui:Button x:Name="ChooseVersionButton" Content="{x:Static loc:Strings.ExtensionsChooseVersion}" Grid.Column="1" Margin="16,0,0,0"
-                                    Padding="14,7" Click="ChooseVersionClick" />
+                            <ui:Button x:Name="ChooseVersionButton"
+                                       Content="{x:Static loc:Strings.ExtensionsChooseVersion}" Grid.Column="1"
+                                       Margin="16,0,0,0"
+                                       Padding="14,7" Click="ChooseVersionClick" />
                         </Grid>
                     </Border>
 
                     <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="InstalledList">
+                        <ItemsControl x:Name="InstalledList" Style="{StaticResource ScrollablePageContent}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Style="{StaticResource ListCard}">
@@ -106,13 +114,13 @@
                                             <StackPanel Grid.Column="2" Orientation="Horizontal"
                                                         VerticalAlignment="Top">
                                                 <ui:Button Content="{Binding ChooseText}"
-                                                        Visibility="{Binding VersionVisibility}"
-                                                        Tag="{Binding}" Click="ChooseVersionClick"
-                                                        Padding="12,6" Margin="0,0,8,0" />
+                                                           Visibility="{Binding VersionVisibility}"
+                                                           Tag="{Binding}" Click="ChooseVersionClick"
+                                                           Padding="12,6" Margin="0,0,8,0" />
                                                 <ui:Button Content="{Binding RemoveText}"
-                                                        Visibility="{Binding RemoveVisibility}"
-                                                        Tag="{Binding}" Click="RemoveClick"
-                                                        Padding="12,6" />
+                                                           Visibility="{Binding RemoveVisibility}"
+                                                           Tag="{Binding}" Click="RemoveClick"
+                                                           Padding="12,6" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>
@@ -145,12 +153,16 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ui:TextBox x:Name="BrowseSearch" ToolTip="{x:Static loc:Strings.ExtensionsBrowseSearch}" Width="320" HorizontalAlignment="Left"
-                                 TextChanged="BrowseSearchChanged" />
-                        <ui:Button x:Name="BrowseRefreshButton" Content="{x:Static loc:Strings.ExtensionsBrowseRefresh}" Grid.Column="1" Margin="10,0,0,0"
-                                Padding="14,7" Click="BrowseRefreshClick" />
-                        <ui:Button x:Name="UpdateAllButton" Content="{x:Static loc:Strings.ExtensionsUpdateAll}" Grid.Column="2" Margin="8,0,0,0"
-                                Padding="14,7" Click="UpdateAllClick" />
+                        <ui:TextBox x:Name="BrowseSearch" ToolTip="{x:Static loc:Strings.ExtensionsBrowseSearch}"
+                                    Width="320" HorizontalAlignment="Left"
+                                    TextChanged="BrowseSearchChanged" />
+                        <ui:Button x:Name="BrowseRefreshButton"
+                                   Content="{x:Static loc:Strings.ExtensionsBrowseRefresh}" Grid.Column="1"
+                                   Margin="10,0,0,0"
+                                   Padding="14,7" Click="BrowseRefreshClick" />
+                        <ui:Button x:Name="UpdateAllButton" Content="{x:Static loc:Strings.ExtensionsUpdateAll}"
+                                   Grid.Column="2" Margin="8,0,0,0"
+                                   Padding="14,7" Click="UpdateAllClick" />
                     </Grid>
 
                     <TextBlock x:Name="UpdatesText" Grid.Row="1" Style="{StaticResource Muted}"
@@ -172,7 +184,7 @@
                     </StackPanel>
 
                     <ScrollViewer Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="BrowseList">
+                        <ItemsControl x:Name="BrowseList" Style="{StaticResource ScrollablePageContent}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Style="{StaticResource ListCard}">
@@ -192,7 +204,8 @@
                                                     <Border Style="{StaticResource Pill}"
                                                             Visibility="{Binding PreviewVisibility}"
                                                             Margin="8,0,0,0" Padding="8,1">
-                                                        <TextBlock Text="{x:Static loc:Strings.ExtensionsPreview}" Style="{StaticResource PillText}" />
+                                                        <TextBlock Text="{x:Static loc:Strings.ExtensionsPreview}"
+                                                                   Style="{StaticResource PillText}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding Id}" FontSize="11"
@@ -222,14 +235,14 @@
                                             <StackPanel Grid.Column="1" Orientation="Horizontal"
                                                         VerticalAlignment="Top">
                                                 <ui:Button Content="{Binding HomepageText}"
-                                                        Visibility="{Binding HomepageVisibility}"
-                                                        Tag="{Binding}" Click="HomepageClick"
-                                                        Padding="12,6" Margin="0,0,8,0" />
+                                                           Visibility="{Binding HomepageVisibility}"
+                                                           Tag="{Binding}" Click="HomepageClick"
+                                                           Padding="12,6" Margin="0,0,8,0" />
                                                 <ui:Button Content="{Binding ActionText}"
-                                                        IsEnabled="{Binding CanInstall}"
-                                                        Tag="{Binding}" Click="InstallClick"
-                                                        Padding="14,6"
-                                                        Appearance="Primary" />
+                                                           IsEnabled="{Binding CanInstall}"
+                                                           Tag="{Binding}" Click="InstallClick"
+                                                           Padding="14,6"
+                                                           Appearance="Primary" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>

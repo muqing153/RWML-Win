@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
@@ -16,6 +17,7 @@ public partial class SettingsPage : UserControl
     private readonly MainWindow _window;
     private bool _applying;
     private bool _busy;
+    private string? _runtimeDirectory;
 
     public SettingsPage(LauncherSession session, MainWindow window)
     {
@@ -106,10 +108,17 @@ public partial class SettingsPage : UserControl
 
     private void RefreshJava()
     {
+        var system = JavaRuntime.BestSystemHome(required: 1);
+        var systemVersion = JavaRuntime.VersionOf(system);
+        var needsUpgrade = systemVersion > 0 && systemVersion < JavaRuntime.RequiredFeatureVersion;
         var bundled = _session.BundledJavaHome();
         var current = _session.FindJavaHome();
-        var feature = JavaRuntime.VersionOf(current);
-        if (current is null)
+        if (system is not null)
+        {
+            var source = needsUpgrade ? Strings.JavaUpgradeRequired : Strings.JavaSystemRuntime;
+            JavaStatus.Text = Strings.JavaVersionLabel + systemVersion + " · " + source + "\n" + system;
+        }
+        else if (current is null)
         {
             JavaStatus.Text = Strings.NoJava25RuntimeFoundYet;
         }
@@ -118,16 +127,14 @@ public partial class SettingsPage : UserControl
             var source = bundled is not null
                 ? Strings.BundledWithTheGame
                 : Strings.SystemOrCachedRuntime;
-            JavaStatus.Text = Strings.JavaVersionLabel + feature + " · " + source + "\n" + current;
+            JavaStatus.Text = Strings.JavaVersionLabel + JavaRuntime.VersionOf(current) + " · " + source + "\n" + current;
         }
 
-        OpenRuntimeButton.IsEnabled = bundled is not null;
-        // Provision only when no usable runtime (bundled, system or cached) exists at all.
-        ProvisionButton.IsEnabled = !_busy && current is null;
-        if (_busy)
-        {
-            ProvisionButton.IsEnabled = false;
-        }
+        _runtimeDirectory = system ?? current;
+        OpenRuntimeButton.IsEnabled = _runtimeDirectory is not null;
+        ProvisionButton.Content = needsUpgrade ? Strings.UpgradeSystemJava : Strings.InstallSystemJava;
+        ProvisionButton.IsEnabled = !_busy && systemVersion < JavaRuntime.RequiredFeatureVersion;
+        DetectButton.IsEnabled = !_busy;
     }
 
     private void RefreshWrapper()
@@ -178,45 +185,52 @@ public partial class SettingsPage : UserControl
 
     private async void ProvisionClick(object sender, RoutedEventArgs e)
     {
-        if (_busy)
-        {
-            return;
-        }
-
-        if (!await FluentDialogs.ConfirmAsync(_window,
-                Strings.InstallJava25,
-                Strings.Java25WillBeDownloadedFrom,
-                Strings.Install, Strings.CommonCancel))
+        if (_busy || !ProvisionButton.IsEnabled)
         {
             return;
         }
 
         _busy = true;
         ProvisionButton.IsEnabled = false;
-        JavaProgress.Visibility = Visibility.Visible;
-        JavaProgress.IsIndeterminate = true;
-        JavaProgressText.Visibility = Visibility.Visible;
-        JavaProgressText.Text = Strings.PreparingJava25;
+        DetectButton.IsEnabled = false;
         try
         {
-            var progress = new Progress<JavaProgress>(value =>
+            var action = (string)ProvisionButton.Content;
+            if (!await FluentDialogs.ConfirmAsync(_window, action, Strings.Java25WillBeDownloadedFrom,
+                action, Strings.CommonCancel))
             {
-                JavaProgress.IsIndeterminate = value.Total <= 0;
-                if (value.Total > 0)
-                {
-                    JavaProgress.Value = value.Percent;
-                }
+                return;
+            }
 
-                JavaProgressText.Text = value.Stage;
-            });
-            var home = await JavaRuntime.ProvisionBundledAsync(_session.GameDirectory,
-                progress: progress);
+            JavaProgress.Visibility = Visibility.Visible;
+            JavaProgress.IsIndeterminate = true;
+            JavaProgressText.Visibility = Visibility.Visible;
+            JavaProgressText.Text = Strings.PreparingJava25;
+            var executable = Environment.ProcessPath
+                ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
+            var start = new ProcessStartInfo(executable) { UseShellExecute = true, Verb = "runas" };
+            if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            {
+                start.ArgumentList.Add(typeof(App).Assembly.Location);
+            }
+            start.ArgumentList.Add(App.InstallSystemJavaArgument);
+            using var process = Process.Start(start) ?? throw new IOException(Strings.JavaSystemInstallFailed);
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+            {
+                JavaProgressText.Text = Strings.JavaSystemInstallFailed;
+                return;
+            }
+
+            var home = await Task.Run(JavaRuntime.ActivateSystemJava)
+                ?? throw new IOException(Strings.JavaSystemInstallFailed);
             _session.Log("Installed Java 25: " + home);
             JavaProgressText.Text = Strings.Java25IsReady + home;
             RefreshWrapper();
         }
         catch (Exception failure)
         {
+            JavaProgressText.Visibility = Visibility.Visible;
             JavaProgressText.Text = failure.Message;
             _session.Log("Java provisioning failed: " + failure);
         }
@@ -231,6 +245,7 @@ public partial class SettingsPage : UserControl
 
     private void DetectClick(object sender, RoutedEventArgs e)
     {
+        JavaRuntime.RefreshDetection();
         RefreshJava();
         JavaProgressText.Visibility = Visibility.Visible;
         JavaProgressText.Text = _session.FindJavaHome() is { } home
@@ -240,14 +255,33 @@ public partial class SettingsPage : UserControl
 
     private void OpenRuntimeClick(object sender, RoutedEventArgs e)
     {
-        var runtime = Path.Combine(_session.GameDirectory, JavaRuntime.RuntimeDirectoryName);
-        if (Directory.Exists(runtime))
-        {
-            Open(runtime);
-        }
+        if (_runtimeDirectory is not null) Open(_runtimeDirectory);
     }
 
     private void ChangeFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = Strings.SelectTheRustedWarfareGameFolder,
+            Multiselect = false,
+            InitialDirectory = Directory.Exists(FolderPath.Text) ? FolderPath.Text : _session.GameDirectory,
+        };
+        if (dialog.ShowDialog(_window) != true)
+        {
+            return;
+        }
+
+        ChangeGameFolder(dialog.FolderName);
+    }
+
+    private void FolderPathKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        ChangeGameFolder(FolderPath.Text);
+    }
+
+    private void ChangeGameFolder(string input)
     {
         if (_window.GameActive)
         {
@@ -255,19 +289,18 @@ public partial class SettingsPage : UserControl
             return;
         }
 
-        var dialog = new Microsoft.Win32.OpenFolderDialog
+        var folder = input.Trim().Trim('"');
+        if (!Path.IsPathFullyQualified(folder) || !GameLocator.IsGameDirectory(folder))
         {
-            Title = Strings.SelectTheRustedWarfareGameFolder,
-            Multiselect = false,
-        };
-        if (dialog.ShowDialog(_window) != true)
-        {
+            ShowError(Strings.ThisFolderDoesNotContainGame);
             return;
         }
 
-        if (!GameLocator.IsGameDirectory(dialog.FolderName))
+        var fullPath = Path.GetFullPath(folder);
+        if (string.Equals(Path.TrimEndingDirectorySeparator(fullPath),
+            Path.TrimEndingDirectorySeparator(_session.GameDirectory), StringComparison.OrdinalIgnoreCase))
         {
-            ShowError(Strings.ThisFolderDoesNotContainGame);
+            FolderPath.Text = _session.GameDirectory;
             return;
         }
 
@@ -278,7 +311,7 @@ public partial class SettingsPage : UserControl
         }
 
         var settings = LauncherSettings.Load();
-        settings.GameDirectory = Path.GetFullPath(dialog.FolderName);
+        settings.GameDirectory = fullPath;
         try
         {
             settings.Save();

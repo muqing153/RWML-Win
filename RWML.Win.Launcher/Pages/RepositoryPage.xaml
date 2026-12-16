@@ -12,8 +12,8 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
+    <ScrollViewer Margin="24,20,24,20" VerticalScrollBarVisibility="Auto">
+        <StackPanel Style="{StaticResource ScrollablePageContent}" MaxWidth="980" HorizontalAlignment="Stretch">
             <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.ExtensionRepository}" Style="{StaticResource PageTitle}" />
             <TextBlock x:Name="PageSubtitle" Text="{x:Static loc:Strings.ChooseWhereTheCatalogComesFrom}" Style="{StaticResource Muted}" Margin="0,6,0,18" />
 

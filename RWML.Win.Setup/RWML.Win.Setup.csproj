@@ -41,24 +41,26 @@
          instead of an exe that only complains about a missing payload. -->
   </ItemGroup>
 
-  <!-- Track launcher sources and shared metadata so changes invalidate the cached payload. -->
-  <ItemGroup>
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.cs" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.xaml" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.resx" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\*.csproj" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\**\*.cs" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\*.csproj" />
-    <LauncherSource Include="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
-    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\bin\**" />
-    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\obj\**" />
-    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\bin\**" />
-    <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\obj\**" />
-  </ItemGroup>
+  <!-- Collect inputs during packaging so the IDE only sees XAML files in their owning project. -->
+  <Target Name="CollectLauncherPayloadInputs">
+    <ItemGroup>
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.cs" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.xaml" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\**\*.resx" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\*.csproj" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\**\*.cs" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\RWML.Win.Core\*.csproj" />
+      <LauncherSource Include="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
+      <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\bin\**" />
+      <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Launcher\obj\**" />
+      <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\bin\**" />
+      <LauncherSource Remove="$(MSBuildThisFileDirectory)..\RWML.Win.Core\obj\**" />
+    </ItemGroup>
+  </Target>
 
   <!-- The archive is embedded unconditionally; PackLauncherPayload guarantees it exists before
        resources are compiled. It may be pre-populated, otherwise it is produced here. -->
-  <ItemGroup Condition="'$(SkipLauncherPayload)' != 'true' or Exists('$(LauncherZip)')">
+  <ItemGroup Condition="Exists('$(LauncherZip)') or ('$(DesignTimeBuild)' != 'true' and '$(SkipLauncherPayload)' != 'true')">
     <EmbeddedResource Include="$(LauncherZip)" LogicalName="rwmlpayload.launcher.zip" />
   </ItemGroup>
 
@@ -66,9 +68,10 @@
        missing or older than the launcher sources, so incremental builds stay fast. -->
   <Target Name="PackLauncherPayload"
           BeforeTargets="PrepareForBuild"
+          DependsOnTargets="CollectLauncherPayloadInputs"
           Inputs="@(LauncherSource)"
           Outputs="$(LauncherZip)"
-          Condition="'$(SkipLauncherPayload)' != 'true'">
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipLauncherPayload)' != 'true'">
     <MakeDir Directories="$(PayloadRoot)" />
     <Exec Command="&quot;$(DotnetExe)&quot; publish &quot;$(LauncherProject)&quot; -c $(Configuration) -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -o &quot;$(LauncherPublishDir)&quot; --nologo"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
@@ -76,5 +79,14 @@
     <ZipDirectory SourceDirectory="$(LauncherPublishDir)"
                   DestinationFile="$(LauncherZip)"
                   Overwrite="true" />
+  </Target>
+
+  <Target Name="ExcludeReferenceSymbolsFromPublish"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(CopyOutputSymbolsToPublishDirectory)' == 'false'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+    </ItemGroup>
   </Target>
 </Project>

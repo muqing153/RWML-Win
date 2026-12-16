@@ -240,7 +240,7 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Changing the folder restarts the launcher. Extensions and saves stay where they are..
+        ///   Looks up a localized string similar to Press Enter to apply a typed path. Changing the folder restarts the launcher.
         /// </summary>
         public static string ChangingTheFolderRestartsTheLauncher {
             get {
@@ -1068,6 +1068,33 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Restart.
+        /// </summary>
+        public static string Restart {
+            get {
+                return ResourceManager.GetString("Restart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Restart game?.
+        /// </summary>
+        public static string RestartGame {
+            get {
+                return ResourceManager.GetString("RestartGame", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The game will close and start again. Unsaved progress may be lost.
+        /// </summary>
+        public static string RestartGameConfirmation {
+            get {
+                return ResourceManager.GetString("RestartGameConfirmation", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Game running.
         /// </summary>
         public static string GameRunning {
@@ -1143,7 +1170,7 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Java 25 will be downloaded from Adoptium and installed under the game folder. Continue?.
+        ///   Looks up a localized string similar to Temurin Java 25 will be installed for all users and set as the default Java in JAVA_HOME and Path. Administrator approval is required.
         /// </summary>
         public static string Java25WillBeDownloadedFrom {
             get {
@@ -1178,6 +1205,51 @@ namespace Rwml.Win.Launcher.Localization {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Install Java 25 system-wide
+        /// </summary>
+        public static string InstallSystemJava {
+            get {
+                return ResourceManager.GetString("InstallSystemJava", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade to Java 25
+        /// </summary>
+        public static string UpgradeSystemJava {
+            get {
+                return ResourceManager.GetString("UpgradeSystemJava", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to System runtime
+        /// </summary>
+        public static string JavaSystemRuntime {
+            get {
+                return ResourceManager.GetString("JavaSystemRuntime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrade to Java 25 or later
+        /// </summary>
+        public static string JavaUpgradeRequired {
+            get {
+                return ResourceManager.GetString("JavaUpgradeRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Could not install or activate Java 25 system-wide.
+        /// </summary>
+        public static string JavaSystemInstallFailed {
+            get {
+                return ResourceManager.GetString("JavaSystemInstallFailed", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Java .
         /// </summary>
@@ -1620,7 +1692,7 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to RWML needs Java 25. Installing it next to the game avoids a download on the next launch..
+        ///   Looks up a localized string similar to RWML requires Java 25 or later.
         /// </summary>
         public static string RWMLNeedsJava25InstallingIt {
             get {

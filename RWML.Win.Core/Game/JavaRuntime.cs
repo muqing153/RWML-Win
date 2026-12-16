@@ -17,11 +17,10 @@ public sealed record JavaProgress(string Stage, long Downloaded = 0, long Total 
 }
 
 /// <summary>
-/// Locates and provisions the Java runtime RWML needs. The order matches RWML's bootstrap:
-/// runtime installed next to the game, an installed JDK, a previously downloaded JDK, then a
-/// verified Temurin download from the Tsinghua mirror or Adoptium.
+/// Locates and provisions the Java runtime RWML needs, including the system default configured
+/// by the launcher. Game-local and cached runtimes are still available for offline installations.
 /// </summary>
-public static class JavaRuntime
+public static partial class JavaRuntime
 {
     public const int RequiredFeatureVersion = 25;
     public const string RuntimeDirectoryName = "rwml-runtime";
@@ -129,7 +128,8 @@ public static class JavaRuntime
 
     /// <summary>Finds a runtime without touching the network.</summary>
     public static string? Resolve(string gameDirectory, int required = RequiredFeatureVersion) =>
-        BundledHome(gameDirectory, required)
+        ManagedSystemHome(required)
+        ?? BundledHome(gameDirectory, required)
         ?? BestSystemHome(required)
         ?? CachedHome(required);
 
@@ -468,7 +468,10 @@ public static class JavaRuntime
     {
         var homes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         AddHome(homes, Environment.GetEnvironmentVariable("JAVA_HOME"));
-        foreach (var home in PathHomes())
+        AddHome(homes, Environment.GetEnvironmentVariable("JAVA_HOME", EnvironmentVariableTarget.Machine));
+        var processPath = Environment.GetEnvironmentVariable("PATH");
+        var machinePath = Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine);
+        foreach (var home in PathHomes(processPath).Concat(PathHomes(machinePath)))
         {
             AddHome(homes, home);
         }
@@ -486,10 +489,9 @@ public static class JavaRuntime
         return homes.Values;
     }
 
-    private static IEnumerable<string> PathHomes()
+    private static IEnumerable<string> PathHomes(string? path)
     {
         var result = new List<string>();
-        var path = Environment.GetEnvironmentVariable("PATH");
         if (string.IsNullOrEmpty(path))
         {
             return result;
@@ -881,7 +883,7 @@ public static class JavaRuntime
 
     private sealed record ReleasePackage(string? Name, string? Checksum, string? Link, long Size);
 
-    private static ReleasePackage? Package(string json)
+    private static ReleasePackage? Package(string json, string assetType = "package")
     {
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind != JsonValueKind.Array
@@ -892,7 +894,8 @@ public static class JavaRuntime
 
         var root = document.RootElement[0];
         if (!root.TryGetProperty("binary", out var binary)
-            || !binary.TryGetProperty("package", out var package))
+            || !binary.TryGetProperty(assetType, out var package)
+            || package.ValueKind != JsonValueKind.Object)
         {
             return null;
         }

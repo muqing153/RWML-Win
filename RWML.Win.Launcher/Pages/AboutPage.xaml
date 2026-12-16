@@ -3,9 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
-            <TextBlock Text="{x:Static loc:Strings.About}" Style="{StaticResource PageTitle}" Margin="0,0,0,18" />
+    <ScrollViewer Margin="24,20,24,20" VerticalScrollBarVisibility="Auto">
+        <StackPanel Style="{StaticResource ScrollablePageContent}" MaxWidth="980" HorizontalAlignment="Stretch">
+            <TextBlock Text="{x:Static loc:Strings.About}" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>

@@ -5,6 +5,7 @@
                  xmlns:pages="clr-namespace:Rwml.Win.Launcher.Pages"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="{x:Static loc:Strings.LauncherTitle}"
+                 Icon="/RWML.Launcher;component/Assets/rwml.ico"
                  AllowDrop="True"
                  PreviewDragEnter="PreviewFileDrag"
                  PreviewDragOver="PreviewFileDrag"
@@ -20,7 +21,11 @@
     <ui:FluentWindow.Resources>
         <DataTemplate x:Key="WindowTitleBarTemplate">
             <ui:TitleBar Title="{Binding}" Background="Transparent"
-                         ShowMinimize="True" ShowMaximize="True" ShowClose="True" />
+                         ShowMinimize="True" ShowMaximize="True" ShowClose="True">
+                <ui:TitleBar.Icon>
+                    <ui:ImageIcon Source="/RWML.Launcher;component/Assets/rwml.ico" />
+                </ui:TitleBar.Icon>
+            </ui:TitleBar>
         </DataTemplate>
     </ui:FluentWindow.Resources>
 
@@ -48,15 +53,21 @@
             </ui:NavigationView.PaneHeader>
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem x:Name="LaunchNav" Content="{x:Static loc:Strings.Play}"
-                                       TargetPageTag="launch" TargetPageType="{x:Type pages:LaunchPage}">
+                                       TargetPageTag="launch" TargetPageType="{x:Type pages:LaunchLibraryPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon Glyph="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="ExtensionsNav" Content="{x:Static loc:Strings.ExtensionsTitle}"
-                                       TargetPageTag="extensions" TargetPageType="{x:Type pages:ExtensionsPage}">
+                                       TargetPageTag="extensions" TargetPageType="{x:Type pages:ExtensionManagerPage}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon Glyph="&#xE7B8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem x:Name="ExtensionCatalogNav" Content="{x:Static loc:Strings.ExtensionCatalog}"
+                                       TargetPageTag="extension-catalog" TargetPageType="{x:Type pages:ExtensionCatalogPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon Glyph="&#xE719;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="RepositoryNav" Content="{x:Static loc:Strings.Repository}"

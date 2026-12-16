@@ -6,6 +6,7 @@ using System.Windows.Threading;
 
 using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
+using Rwml.Win.Launcher.Pages;
 using Rwml.Win.Launcher.Services;
 
 namespace Rwml.Win.Launcher;
@@ -60,6 +61,50 @@ public partial class App : Application
                 catch (Exception failure)
                 {
                     MessageBox.Show(failure.Message, "RWML · Java");
+                    Shutdown(1);
+                }
+                return;
+            }
+
+            if (e.Args is [GlobalExtensionInstall.Argument, var index, var id, var version])
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                try
+                {
+                    await GlobalExtensionInstall.InstallAsync(new Uri(index), id, version);
+                    Shutdown(0);
+                }
+                catch (Exception failure)
+                {
+                    MessageBox.Show(failure.Message, "RWML Win");
+                    Shutdown(1);
+                }
+                return;
+            }
+
+            if (e.Args is [GlobalExtensionInstall.ArchiveArgument, var action, var archive])
+            {
+                try
+                {
+                    try
+                    {
+                        GlobalExtensionInstall.ManageArchive(action, archive);
+                    }
+                    catch (IOException failure) when (action == "import" && ExtensionsPage.LooksLikeConflict(failure.Message))
+                    {
+                        if (MessageBox.Show(Strings.ExtensionsReplaceConfirm, Strings.ExtensionsReplace,
+                            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                        {
+                            Shutdown(0);
+                            return;
+                        }
+                        GlobalExtensionInstall.ManageArchive("replace", archive);
+                    }
+                    Shutdown(0);
+                }
+                catch (Exception failure)
+                {
+                    MessageBox.Show(failure.Message, "RWML Win");
                     Shutdown(1);
                 }
                 return;

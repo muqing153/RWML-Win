@@ -18,6 +18,9 @@ public partial class LaunchPage : UserControl
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
     private readonly ExtensionLoadHistory _history;
+    private readonly LaunchLibraryPage _owner;
+    private bool _updatingExtensionSource;
+    private bool _installingJar;
     private readonly System.Windows.Threading.DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _busy;
     internal bool IsActive => _busy;
@@ -26,12 +29,12 @@ public partial class LaunchPage : UserControl
     private bool _cancelled;
     private bool _restartRequested;
     private CancellationTokenSource? _preparation;
-    private bool _loaded;
 
-    public LaunchPage(LauncherSession session, MainWindow window)
+    public LaunchPage(LauncherSession session, MainWindow window, LaunchLibraryPage owner)
     {
         _session = session;
         _window = window;
+        _owner = owner;
         _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
         InitializeComponent();
         _logTimer.Tick += (_, _) =>
@@ -40,15 +43,158 @@ public partial class LaunchPage : UserControl
                 UpdateLog(_activeLaunch.RecentLog);
         };
         ApplyLabels();
-        LoadJvm();
-        RefreshAll();
+        UseGlobalJava.Checked += (_, _) => CustomJavaPanel.IsEnabled = false;
+        UseGlobalJava.Unchecked += (_, _) => CustomJavaPanel.IsEnabled = true;
+        LoadGameDetails();
         Loaded += OnLoaded;
+    }
+
+    private void LoadGameDetails()
+    {
+        if (!_session.HasGame) return;
+
+        var game = LauncherSettings.Load().FindGame(_session.GameDirectory);
+        GameTitle.Text = game?.Name ?? "Rusted Warfare";
+        UseGlobalJava.IsChecked = game?.JavaHome is null;
+        _updatingExtensionSource = true;
+        ExtensionSourceBox.SelectedIndex = game?.UseGlobalExtensions == true ? 1 : 0;
+        _updatingExtensionSource = false;
+        GameJavaPath.Text = game?.JavaHome ?? string.Empty;
+        JvmStatus.Text = string.Empty;
+        JarStatus.Text = string.Empty;
+        LoadJvm();
+    }
+
+    internal void Expand() => GameExpander.IsExpanded = true;
+
+    internal void SetDefaultState(bool isDefault)
+    {
+        DefaultLabel.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
+        DefaultButton.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SetDefaultClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = LauncherSettings.Load();
+            settings.GameDirectory = _session.GameDirectory;
+            settings.Save();
+            _owner.ShowGames(_session.GameDirectory);
+            _window.UpdateGameLabel();
+        }
+        catch (Exception failure)
+        {
+            ShowError(failure.Message);
+        }
+    }
+
+    private void ExtensionSourceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingExtensionSource || ExtensionSourceBox.SelectedIndex < 0) return;
+        var settings = LauncherSettings.Load();
+        var game = settings.FindGame(_session.GameDirectory);
+        if (game is null) return;
+        try
+        {
+            settings.Games[settings.Games.IndexOf(game)] = game with
+            {
+                UseGlobalExtensions = ExtensionSourceBox.SelectedIndex == 1,
+            };
+            settings.Save();
+        }
+        catch (Exception failure)
+        {
+            _updatingExtensionSource = true;
+            ExtensionSourceBox.SelectedIndex = game.UseGlobalExtensions ? 1 : 0;
+            _updatingExtensionSource = false;
+            ShowError(failure.Message);
+            return;
+        }
+
+        RefreshAll();
+    }
+
+    private void BrowseGameJavaClick(object sender, RoutedEventArgs e) =>
+        BrowseFolder(GameJavaPath, Strings.CustomJavaPath);
+
+    private void BrowseFolder(TextBox field, string title)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        if (Directory.Exists(field.Text)) dialog.InitialDirectory = field.Text;
+        if (dialog.ShowDialog(_window) == true) field.Text = dialog.FolderName;
+    }
+
+    private void SaveGameJavaClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = LauncherSettings.Load();
+            var game = settings.FindGame(_session.GameDirectory);
+            if (game is null) return;
+            var home = UseGlobalJava.IsChecked == true ? null : JavaRuntime.NormalizeHome(GameJavaPath.Text);
+            if (home is not null && JavaRuntime.VersionOf(home) < JavaRuntime.RequiredFeatureVersion)
+                throw new ArgumentException(Strings.Java25Missing);
+
+            settings.Games[settings.Games.IndexOf(game)] = game with { JavaHome = home };
+            settings.Save();
+            GameJavaPath.Text = home ?? string.Empty;
+            RefreshAll();
+        }
+        catch (Exception failure)
+        {
+            ShowError(failure.Message);
+        }
+    }
+
+    private void ChangeGameJarClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || _busy || _installingJar) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var latest = new MenuItem { Header = Strings.InstallLatestGameJar };
+        var local = new MenuItem { Header = Strings.ChooseLocalGameJar };
+        latest.Click += async (_, _) => await InstallGameJarAsync(null);
+        local.Click += async (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "JAR (*.jar)|*.jar" };
+            if (dialog.ShowDialog(_window) == true) await InstallGameJarAsync(dialog.FileName);
+        };
+        menu.Items.Add(latest);
+        menu.Items.Add(local);
+        button.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private async Task InstallGameJarAsync(string? file)
+    {
+        if (_busy || _installingJar) return;
+        var session = _session;
+        _installingJar = true;
+        StartButton.IsEnabled = false;
+        JarStatus.Text = Strings.GameJarWorking;
+        try
+        {
+            var payload = file is null
+                ? await GamePayloadSource.DownloadAsync(null)
+                : await Task.Run(() => GamePayloadSource.UseLocal(file));
+            var result = await Task.Run(() => GameInstaller.Install(session.GameDirectory, payload, null, session.Log));
+            session.ActivateEngineVersion();
+            JarStatus.Text = string.Format(Strings.GameJarInstalled, result.Version);
+        }
+        catch (Exception failure)
+        {
+            JarStatus.Text = failure.Message;
+        }
+        finally
+        {
+            _installingJar = false;
+            RefreshAll();
+        }
     }
 
     private void ApplyLabels()
     {
         CopyLogButton.Content = Strings.CopyAll;
-        PageTitle.Text = Strings.ReadyToPlay;
         StartButton.Content = Strings.LauncherStart;
     }
 
@@ -70,19 +216,18 @@ public partial class LaunchPage : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (_loaded)
-        {
-            if (_busy) RefreshBadges(SafeEntries(), _session.FindJavaHome());
-            else RefreshAll();
-            return;
-        }
+        if (GameExpander.IsExpanded && !_busy) RefreshAll();
+    }
 
-        _loaded = true;
-        if (_session.Library.VersionSelectionRequired && !_session.VersionPrompted)
-        {
-            _session.VersionPrompted = true;
-            Dispatcher.BeginInvoke(new Action(() => ResolveVersions()));
-        }
+    private void GameExpanded(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy) RefreshAll();
+    }
+
+    internal void UpdateStartAvailability()
+    {
+        if (!_busy)
+            StartButton.IsEnabled = !_owner.IsActive && !_installingJar && _session.HasGameExecutable;
     }
 
     private void RefreshAll()
@@ -96,7 +241,7 @@ public partial class LaunchPage : UserControl
             : Strings.Java25Missing;
 
         StartHint.Text = string.Empty;
-        var pending = _session.Library.VersionSelectionRequired;
+        var pending = _session.ActiveLibrary.VersionSelectionRequired;
         if (pending)
         {
             NoticeBorder.Visibility = Visibility.Visible;
@@ -113,7 +258,7 @@ public partial class LaunchPage : UserControl
             StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
         }
 
-        if (!_busy) StartButton.IsEnabled = _session.HasGameExecutable;
+        UpdateStartAvailability();
     }
 
     private void RefreshBadges(IReadOnlyList<ExtensionEntry> entries, string? java)
@@ -172,14 +317,14 @@ public partial class LaunchPage : UserControl
         }
 
         return ExtensionLoadHistory.ConfigurationKey(snapshot, _session.GameJar,
-            _session.Library.State.SelectedResourcePack(), options);
+            _session.ActiveLibrary.State.SelectedResourcePack(), options);
     }
 
     private IReadOnlyList<Rwml.Win.Core.Extensions.ExtensionEntry> SafeEntries()
     {
         try
         {
-            return _session.Library.Entries();
+            return _session.ActiveLibrary.Entries();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -258,6 +403,9 @@ public partial class LaunchPage : UserControl
             return;
         }
 
+        if (_owner.IsActive || _installingJar) return;
+        _session.ActivateEngineVersion();
+        Expand();
         if (!CanStartGame()) return;
 
         do
@@ -304,7 +452,7 @@ public partial class LaunchPage : UserControl
     {
         if (!TrySaveJvm(notify: false)) return false;
 
-        if (_session.Library.VersionSelectionRequired && !ResolveVersions())
+        if (_session.ActiveLibrary.VersionSelectionRequired && !ResolveVersions())
         {
             RefreshAll();
             return false;
@@ -336,6 +484,8 @@ public partial class LaunchPage : UserControl
         using var preparation = new CancellationTokenSource();
         _preparation = preparation;
         _busy = true;
+        _owner.UpdateStartAvailability();
+        ExtensionSourceBox.IsEnabled = false;
         _cancelled = false;
         StartButton.Content = Strings.CancelLaunch;
         StartButton.IsEnabled = true;
@@ -423,7 +573,6 @@ public partial class LaunchPage : UserControl
             LoadingPanel.Visibility = Visibility.Collapsed;
             StartButton.IsEnabled = keepOpen;
             StartButton.Content = keepOpen ? Strings.Restart : Strings.GameRunning;
-            PageTitle.Text = Strings.Playing;
             if (!keepOpen) _window.Hide();
 
             var exitCode = await monitor.Completion;
@@ -472,9 +621,10 @@ public partial class LaunchPage : UserControl
             _preparation = null;
             _activeLaunch = null;
             _busy = false;
-            PageTitle.Text = Strings.ReadyToPlay;
+            ExtensionSourceBox.IsEnabled = true;
             StartButton.Content = Strings.LauncherStart;
-            StartButton.IsEnabled = !_restartRequested && _session.HasGameExecutable;
+            _owner.UpdateStartAvailability();
+            _window.RefreshExtensionSections();
         }
     }
 
@@ -545,13 +695,13 @@ public partial class LaunchPage : UserControl
 
     private bool ResolveVersions()
     {
-        var archives = VersionGroup.Scan(_session.ExtensionDirectory);
+        var archives = VersionGroup.Scan(_session.ActiveLibrary.Directory);
         var groups = VersionGroup.FromArchives(archives,
-            _session.Library.State.SelectedVersions());
+            _session.ActiveLibrary.State.SelectedVersions());
         if (groups.Count == 0)
         {
-            _ = _session.Library.Entries();
-            if (!_session.Library.VersionSelectionRequired)
+            _ = _session.ActiveLibrary.Entries();
+            if (!_session.ActiveLibrary.VersionSelectionRequired)
             {
                 return true;
             }
@@ -570,7 +720,7 @@ public partial class LaunchPage : UserControl
         {
             foreach (var archive in dialog.SelectedArchives)
             {
-                _session.Library.SelectVersion(archive);
+                _session.ActiveLibrary.SelectVersion(archive);
             }
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
@@ -579,9 +729,9 @@ public partial class LaunchPage : UserControl
             return false;
         }
 
-        _ = _session.Library.Entries();
+        _ = _session.ActiveLibrary.Entries();
         RefreshAll();
-        return !_session.Library.VersionSelectionRequired;
+        return !_session.ActiveLibrary.VersionSelectionRequired;
     }
 
     private void ChooseVersionClick(object sender, RoutedEventArgs e)

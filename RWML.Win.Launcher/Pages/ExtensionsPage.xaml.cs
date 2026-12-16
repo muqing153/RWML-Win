@@ -18,6 +18,10 @@ public partial class ExtensionsPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
+    private readonly ExtensionLibrary _library;
+    private readonly bool _global;
+    private readonly bool _reference;
+    internal event EventHandler? ArchivesChanged;
     private readonly ObservableCollection<ExtensionItem> _installed = new();
     private readonly ObservableCollection<BrowseItem> _browse = new();
     private readonly Dictionary<string, string> _installedVersions = new(StringComparer.Ordinal);
@@ -32,17 +36,47 @@ public partial class ExtensionsPage : UserControl
     private bool _refreshRunning;
     private InstalledSnapshot? _snapshot;
 
-    public ExtensionsPage(LauncherSession session, MainWindow window)
+    public ExtensionsPage(LauncherSession session, MainWindow window, bool catalogPage = false,
+        ExtensionLibrary? library = null, bool global = false, bool reference = false)
     {
         _session = session;
         _window = window;
+        _library = library ?? session.Library;
+        _global = global;
+        _reference = reference;
         InitializeComponent();
+        if (library is not null)
+        {
+            PageTitle.Visibility = Visibility.Collapsed;
+            RootLayout.Margin = new Thickness(0);
+            InstalledPanel.Margin = new Thickness(0);
+            InstalledScroll.MaxHeight = 340;
+        }
+
+        if (global || reference)
+        {
+            OpenExtensionsButton.Visibility = Visibility.Collapsed;
+            if (global) RefreshButton.Visibility = Visibility.Collapsed;
+            if (reference) ImportButton.Visibility = Visibility.Collapsed;
+        }
         InstalledList.ItemsSource = _installed;
         BrowseList.ItemsSource = _browse;
-        RefreshInstalled();
+        if (catalogPage)
+        {
+            PageTitle.Text = Strings.ExtensionCatalog;
+            InstalledPanel.Visibility = Visibility.Collapsed;
+            BrowsePanel.Visibility = Visibility.Visible;
+            Loaded += CatalogLoaded;
+        }
+        else if (library is null)
+        {
+            Loaded += (_, _) => RefreshInstalled();
+        }
+
+        if (library is null) RefreshInstalled();
     }
 
-    private void RefreshInstalled()
+    internal void RefreshInstalled()
     {
         // Reading descriptors hashes whole archives (one JVM package here is ~95 MiB), so parsing
         // runs on a worker thread. Requests are coalesced: a newer request discards the older
@@ -96,7 +130,7 @@ public partial class ExtensionsPage : UserControl
         IReadOnlyList<ExtensionEntry> entries;
         try
         {
-            entries = _session.Library.Entries();
+            entries = _library.Entries();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -104,7 +138,7 @@ public partial class ExtensionsPage : UserControl
             entries = Array.Empty<ExtensionEntry>();
         }
 
-        var archives = VersionGroup.Scan(_session.ExtensionDirectory);
+        var archives = VersionGroup.Scan(_library.Directory);
         var counts = archives
             .Where(item => item.Id is not null)
             .GroupBy(item => item.Id!, StringComparer.Ordinal)
@@ -155,14 +189,14 @@ public partial class ExtensionsPage : UserControl
 
         _installed.Clear();
         foreach (var entry in _snapshot.Entries
-                     .Where(MatchesInstalled)
+                     .Where(entry => (!_global || entry.Source is not null) && MatchesInstalled(entry))
                      .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(entry => entry.Version, StringComparer.OrdinalIgnoreCase))
         {
             var count = entry.Id is not null && _snapshot.Counts.TryGetValue(entry.Id, out var value)
                 ? value
                 : 1;
-            _installed.Add(new ExtensionItem(entry, count));
+            _installed.Add(new ExtensionItem(entry, count, _global, _reference));
         }
 
         InstalledEmptyText.Visibility = _installed.Count == 0
@@ -187,7 +221,7 @@ public partial class ExtensionsPage : UserControl
         // The page subtitle already says changes take effect on the next launch, so the separate
         // "restart RWML to apply changes" banner is redundant. Only a required version choice,
         // which offers an action, still shows a notice.
-        if (_session.Library.VersionSelectionRequired)
+        if (!_global && _library.VersionSelectionRequired)
         {
             InstalledNotice.Visibility = Visibility.Visible;
             InstalledNoticeText.Text = Strings.ExtensionsChooseVersionRequired;
@@ -212,7 +246,7 @@ public partial class ExtensionsPage : UserControl
     {
         // Enabling or disabling an extension only persists a flag, so it stays available while
         // the repository catalog or an archive download is in progress.
-        if (sender is not CheckBox { Tag: ExtensionItem item } box || !item.Entry.Valid
+        if (_global || sender is not CheckBox { Tag: ExtensionItem item } box || !item.Entry.Valid
             || item.Entry.Id is null)
         {
             return;
@@ -226,7 +260,7 @@ public partial class ExtensionsPage : UserControl
 
         try
         {
-            _session.Library.SetEnabled(item.Entry.Id, enabled);
+            _library.SetEnabled(item.Entry.Id, enabled);
             _session.Log((enabled ? "Enabled " : "Disabled ") + item.Entry.Id);
 
             // Update the row in place instead of rebuilding the collection. RefreshInstalled()
@@ -257,7 +291,7 @@ public partial class ExtensionsPage : UserControl
         IReadOnlyList<ExtensionEntry> entries;
         try
         {
-            entries = _session.Library.Entries();
+            entries = _library.Entries();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -287,7 +321,7 @@ public partial class ExtensionsPage : UserControl
 
     private async void RemoveClick(object sender, RoutedEventArgs e)
     {
-        if (_busy || sender is not Button { Tag: ExtensionItem item }
+        if (_busy || _reference || (!_global && (_window.GameActive || LocalDirectoryChanged())) || sender is not Button { Tag: ExtensionItem item }
             || string.IsNullOrEmpty(item.Entry.Source))
         {
             return;
@@ -302,10 +336,15 @@ public partial class ExtensionsPage : UserControl
 
         try
         {
-            _session.Library.RemoveArchive(item.Entry.Source);
+            if (_global && !GlobalExtensionInstall.CanWrite())
+                await GlobalExtensionInstall.RunArchiveElevatedAsync("remove", Path.GetFileName(item.Entry.Source));
+            else
+                _library.RemoveArchive(item.Entry.Source);
+            ArchivesChanged?.Invoke(this, EventArgs.Empty);
             _session.Log("Removed " + item.Entry.Source);
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
+            or OperationCanceledException or System.ComponentModel.Win32Exception)
         {
             ShowError(failure.Message);
         }
@@ -323,9 +362,9 @@ public partial class ExtensionsPage : UserControl
 
     private void ResolveVersions(string? id)
     {
-        var archives = VersionGroup.Scan(_session.ExtensionDirectory);
+        var archives = VersionGroup.Scan(_library.Directory);
         var groups = VersionGroup.FromArchives(archives,
-            _session.Library.State.SelectedVersions());
+            _library.State.SelectedVersions());
         if (id is not null)
         {
             groups = groups.Where(group => group.Id == id).ToArray();
@@ -333,8 +372,8 @@ public partial class ExtensionsPage : UserControl
 
         if (groups.Count == 0)
         {
-            _ = _session.Library.Entries();
-            if (_session.Library.VersionSelectionRequired)
+            _ = _library.Entries();
+            if (_library.VersionSelectionRequired)
             {
                 ShowError(Strings.NoInstalledArchiveCanSatisfyThe);
             }
@@ -352,7 +391,7 @@ public partial class ExtensionsPage : UserControl
         {
             foreach (var archive in dialog.SelectedArchives)
             {
-                _session.Library.SelectVersion(archive);
+                _library.SelectVersion(archive);
             }
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
@@ -386,11 +425,17 @@ public partial class ExtensionsPage : UserControl
 
     internal async Task ImportFilesAsync(string[] paths)
     {
+        if (IsImporting || _reference) return;
+        if (!_global && (_window.GameActive || LocalDirectoryChanged()))
+        {
+            ShowError(Strings.ExitTheGameBeforeSwitchingFolders);
+            return;
+        }
+
         IsImporting = true;
         ImportButton.IsEnabled = false;
         try
         {
-            InstalledTab.IsSelected = true;
             InstalledSearch.Clear();
             foreach (var path in paths)
             {
@@ -401,21 +446,32 @@ public partial class ExtensionsPage : UserControl
         {
             IsImporting = false;
             ImportButton.IsEnabled = true;
+            ArchivesChanged?.Invoke(this, EventArgs.Empty);
             RefreshInstalled();
             RebuildBrowse();
         }
     }
 
+    private bool LocalDirectoryChanged() => _session.HasGame
+        && !Rwml.Win.Core.Config.LauncherSettings.SameDirectory(_library.Directory,
+            Rwml.Win.Core.Launch.GameExtensionScope.LocalDirectory(_session.GameDirectory));
+
     private async Task ImportFileAsync(string path, bool replace)
     {
         try
         {
+            if (_global && !GlobalExtensionInstall.CanWrite())
+            {
+                await GlobalExtensionInstall.RunArchiveElevatedAsync(replace ? "replace" : "import", path);
+                return;
+            }
+
             if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 ExtensionPackReport report;
                 using (var stream = File.OpenRead(path))
                 {
-                    report = await Task.Run(() => _session.Library.ImportPack(stream, replace));
+                    report = await Task.Run(() => _library.ImportPack(stream, replace));
                 }
 
                 _session.Log("Imported pack " + Path.GetFileName(path) + ": "
@@ -436,7 +492,7 @@ public partial class ExtensionsPage : UserControl
                 ExtensionEntry entry;
                 using (var stream = File.OpenRead(path))
                 {
-                    entry = await Task.Run(() => _session.Library.ImportArchive(stream, replace));
+                    entry = await Task.Run(() => _library.ImportArchive(stream, replace));
                 }
 
                 _session.Log("Imported " + entry.Id + " " + entry.Version + " from "
@@ -444,7 +500,8 @@ public partial class ExtensionsPage : UserControl
             }
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException
-            or UnauthorizedAccessException or ExtensionException)
+            or UnauthorizedAccessException or ExtensionException or OperationCanceledException
+            or System.ComponentModel.Win32Exception)
         {
             if (!replace && LooksLikeConflict(failure.Message))
             {
@@ -462,7 +519,7 @@ public partial class ExtensionsPage : UserControl
         }
     }
 
-    private static bool LooksLikeConflict(string message)
+    internal static bool LooksLikeConflict(string message)
     {
         return message.Contains("already exists", StringComparison.OrdinalIgnoreCase)
                || message.Contains("newer version", StringComparison.OrdinalIgnoreCase)
@@ -480,10 +537,10 @@ public partial class ExtensionsPage : UserControl
     {
         try
         {
-            Directory.CreateDirectory(_session.ExtensionDirectory);
+            Directory.CreateDirectory(_library.Directory);
             Process.Start(new ProcessStartInfo
             {
-                FileName = _session.ExtensionDirectory,
+                FileName = _library.Directory,
                 UseShellExecute = true,
             });
         }
@@ -493,10 +550,9 @@ public partial class ExtensionsPage : UserControl
         }
     }
 
-    private async void TabChanged(object sender, SelectionChangedEventArgs e)
+    private async void CatalogLoaded(object sender, RoutedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, Tabs) || !BrowseTab.IsSelected || _browseLoaded
-            || _busy)
+        if (_browseLoaded || _busy)
         {
             return;
         }
@@ -611,33 +667,66 @@ public partial class ExtensionsPage : UserControl
         RebuildBrowse();
     }
 
-    private async void InstallClick(object sender, RoutedEventArgs e)
+    private void InstallClick(object sender, RoutedEventArgs e)
     {
         if (_busy || sender is not Button { Tag: BrowseItem item } || !item.CanInstall)
         {
             return;
         }
 
-        if (item.IsPreview
+        var menu = new ContextMenu { PlacementTarget = (Button)sender,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var game in Rwml.Win.Core.Config.LauncherSettings.Load().Games)
+        {
+            var destination = new MenuItem
+            {
+                Header = new TextBlock { Text = string.Format(Strings.InstallToGame, game.Name) },
+                ToolTip = Path.Combine(game.Directory, "extensions"),
+            };
+            destination.Click += async (_, _) => await InstallToAsync(item, game.Directory);
+            menu.Items.Add(destination);
+        }
+
+        var global = new MenuItem { Header = Strings.InstallToGlobal,
+            ToolTip = Rwml.Win.Core.Config.LauncherSettings.GlobalExtensionDirectory };
+        global.Click += async (_, _) => await InstallToAsync(item, null);
+        menu.Items.Add(global);
+        ((Button)sender).ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private async Task InstallToAsync(BrowseItem item, string? gameDirectory)
+    {
+        if (_busy) return;
+        _busy = true;
+        SetBusy(true);
+        try
+        {
+            if (item.IsPreview
             && !await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsPreviewWarningTitle,
                 string.Format(Strings.ExtensionsPreviewWarning, item.Name, item.Version),
                 Strings.ExtensionsConfirmPreview, Strings.CommonCancel))
-        {
-            return;
-        }
+                return;
 
-        _busy = true;
-        SetBusy(true);
-        BrowseProgress.Visibility = Visibility.Visible;
-        BrowseProgress.IsIndeterminate = true;
-        BrowseStatus.Text = string.Format(Strings.ExtensionsDownloading, item.Name);
-        try
-        {
+            if (gameDirectory is not null && !Rwml.Win.Core.Game.GameLocator.IsGameDirectory(gameDirectory))
+                throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
+
+            BrowseProgress.Visibility = Visibility.Visible;
+            BrowseProgress.IsIndeterminate = true;
+            BrowseStatus.Text = string.Format(Strings.ExtensionsDownloading, item.Name);
+            if (gameDirectory is null && !GlobalExtensionInstall.CanWrite())
+            {
+                await GlobalExtensionInstall.RunElevatedAsync(_session.Repository.Location, item);
+                BrowseStatus.Text = string.Format(Strings.ExtensionsInstallDone, item.Name, item.Version);
+                return;
+            }
+
+            using var repository = _session.OpenInstallRepository(gameDirectory);
             var progress = new TransferProgress((done, total, message) =>
                 Dispatcher.BeginInvoke(new Action(() => ReportProgress(done, total, message))));
             var report = item.IsPreview
-                ? await _session.Repository.InstallPreviewAsync(item.Id, item.Version, progress)
-                : await _session.Repository.InstallAsync(item.Id, progress);
+                ? await repository.InstallPreviewAsync(item.Id, item.Version, progress)
+                : await repository.InstallAsync(item.Id, progress);
             HandleReport(item, report);
         }
         catch (Exception failure)

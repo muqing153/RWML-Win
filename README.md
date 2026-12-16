@@ -17,15 +17,7 @@ RWML 的 WinUI 风格启动器
 
 ## 关于
 
-RWML-Win 是 [RWPP-Team/RWML](https://github.com/RWPP-Team/RWML) 在 Windows 上的外壳，不会修改也**不包含** RWML 引擎本体。
-
-上游 RWML 是用 Java 编写的游戏加载器，通过替换 `game-lib.jar` 提供扩展、混入（mixin）与界面框架。本仓库只负责 Windows 侧的三件事：
-
-- 把原版 `game-lib.jar` 换成 RWML 版本，并将 `Rusted Warfare.exe` 替换为启动垫片，原文件备份为 `.original` / `.rwml-original`；
-- 提供图形启动器，用于管理扩展、选择 JVM 参数、准备 Java 运行时；
-- 安装完成后不改变原有习惯——在 Steam 点“开始游戏”或双击桌面图标，都会先经过启动器再进入游戏。
-
-引擎的版本、扩展 API、扩展仓库等能力以 [RWML 主仓库](https://github.com/RWPP-Team/RWML) 为准。
+RWML-Win 是 [RWPP-Team/RWML](https://github.com/RWPP-Team/RWML) 的 Windows 图形启动器，负责启动游戏、管理扩展、配置 JVM 和准备 Java 运行时。RWML 引擎的版本、扩展 API 和仓库以 [RWML 主仓库](https://github.com/RWPP-Team/RWML) 为准。
 
 ## C# 加载界面
 
@@ -43,33 +35,23 @@ Windows 启动器只为游戏子进程设置 `RWML_EXTERNAL_LAUNCHER=1`。配套
 - **扩展仓库**：从配置的索引浏览、搜索和下载扩展，支持分卷归档与校验。
 - **JVM 参数**：在启动页设置 `-Xmx`、`-Xms`、`-Xss`，留空则使用默认值。
 - **Java 运行时**：优先使用游戏目录下的运行时或系统已装 JDK；缺失时从清华镜像或 Adoptium 下载 Java 25。
-- **备份与恢复**：安装过程保留原版文件，随时可以还原成未安装 RWML 的状态。
 - **Steam 会话模式**：由 Steam 拉起时同样先打开启动器窗口，游戏就绪后窗口默认隐藏，进程在后台保持会话，Steam 的计时和游戏内覆盖层都不受影响。
 - **可跳过启动界面**：启动参数加 `--rwml-no-launcher` 时不显示启动器窗口，直接进入游戏，进程仍常驻到游戏退出。
 - **中英双语界面**：跟随设置切换，扩展信息与游戏状态实时刷新。
-- **运行中可更新**：启动器窗口开着时也能重新安装或修复，安装后重启启动器即可使用新版本。
 
 ## 使用方法
 
 ### 1. 安装
 
-从 [Releases](https://github.com/muqing153/RWML-Win/releases) 下载 `RWML-Setup.exe` 并双击运行。安装器会自动探测游戏目录，也可以手动选择或浏览。
+从 [Releases](https://github.com/muqing153/RWML-Win/releases) 下载并运行 `RWML-Setup.exe`。这是一个可单独分发的 Windows x64 安装程序。
 
-安装过程会完成三件事：
+安装器会检查 x64 .NET 10 Desktop Runtime。缺少兼容版本时，它会从微软下载、校验并安装运行时，界面显示下载和安装进度。安装需要管理员权限，下载运行时需要联网。安装后可从开始菜单打开 **RWML-Win**。安装界面会根据 Windows 的显示语言选择简体中文、繁体中文或英文。可勾选“创建桌面快捷方式”，默认不勾选。
 
-1. 备份原版 `game-lib.jar` 与游戏可执行文件；
-2. 写入 RWML 启动器（Steam 与桌面快捷方式今后都从这里进入）；
-3. 放置 RWML 引擎 `game-lib.jar`，来源见下文“RWML 引擎”。
-
-首次安装可以选择把 Java 25 预装到游戏目录，也可以让启动器在首次启动时自动准备。
+安装包只部署 Launcher。首次打开时，启动器会定位游戏，也可以在“设置”里手动选择游戏目录。
 
 ### 2. 启动游戏
 
-- **从 Steam 启动**：Steam 拉起的是启动器垫片，会先打开 RWML 启动器；游戏就绪后窗口默认隐藏，进程保持到游戏退出，Steam 的计时与覆盖层正常。
-- **直接双击图标**：会先打开启动器窗口，点“启动游戏”后窗口关闭，游戏继续运行。
-- **跳过启动器界面**：在 Steam 的“启动选项”里加上 `--rwml-no-launcher`，启动器不再显示窗口，直接启动游戏；该模式下错误只写入 `data/rwml-win.log`，不弹窗。进程仍会保持到游戏退出，Steam 计时与覆盖层不受影响。
-
-首次启动若缺少 Java 25，启动器会提示并自动下载；窗口保持打开即可。
+在开始菜单打开 **RWML-Win**，进入启动页并点击“启动游戏”。缺少 Java 25 时，启动器会在首次启动游戏时提示并下载。
 
 ### 3. 启动器界面
 
@@ -79,56 +61,20 @@ Windows 启动器只为游戏子进程设置 `RWML_EXTERNAL_LAUNCHER=1`。配套
 - **设置**：切换语言、安装或检测 Java 运行时、更换游戏目录、打开日志与数据目录。
 - **关于**：版本信息与上游链接。
 
-### 4. 更新与恢复
+### 4. 更新与卸载
 
-- **更新 RWML**：运行新版 `RWML-Setup.exe` 重新安装即可。启动器正在运行也没关系，安装器会替换入口并在下次启动时生效。
-- **仅更新启动器**：在安装程序中选择「仅安装或更新启动器」，即可安装或更新 Windows 启动器入口，并保留现有引擎和 Java。命令行仍支持 `RWML-Setup.exe --repair --dir <游戏目录>`。
-- **恢复原版**：`RWML-Setup.exe --restore --dir <游戏目录>` 还原 `game-lib.jar` 与可执行文件，回到未安装 RWML 的状态。
-
-### 命令行
-
-安装器同样支持命令行，便于脚本部署：
-
-```text
-RWML-Setup.exe [--install|--repair|--restore] [--dir <游戏目录>]
-  --detect            定位游戏并输出目录
-  --install, --silent 安装启动器、Steam 垫片与 RWML 引擎
-  --repair            仅重装启动器与 Steam 垫片
-  --restore           恢复原版 game-lib.jar 与可执行文件
-  --jar <路径>        使用本地的 game-lib.jar
-  --download          从 GitHub 下载最新 game-lib.jar
-  --embedded          使用安装包内置的 game-lib.jar（离线）
-  --tag <标签>        下载指定 GitHub 发行版
-  --java              预先安装 Java 25 到游戏目录
-```
-
-不带参数时打开安装界面。安装包内置引擎时会优先离线使用；未内置或显式 `--download` 时从 GitHub 下载，并对照 `SHA256SUMS.txt` 校验，校验不通过的归档不会被写入。
-
-启动器（游戏入口 `RWML.Launcher.exe`）另外识别一个参数：
-
-```text
---rwml-no-launcher   跳过启动器界面，直接启动游戏（也可写在 Steam 的启动选项里）
-```
-
-传入后启动器不显示窗口，错误只记录到 `data/rwml-win.log`；进程会保持到游戏退出，Steam 计时与覆盖层照常。
+运行新版 `RWML-Setup.exe` 更新 Launcher。在 Windows 的“已安装的应用”中可以卸载 **RWML-Win**。
 
 ## RWML 引擎（game-lib.jar）
 
-**本仓库不提供引擎二进制，也不应从本仓库自行编译产物安装。** `game-lib.jar` 需要从 RWML 官方获取：
-
-- 安装器默认从 [RWPP-Team/RWML Releases](https://github.com/RWPP-Team/RWML/releases) 下载对应版本的 `game-lib.jar`，并使用发行版附带的 `SHA256SUMS.txt` 校验；
-- 手动安装时可从同一 Releases 下载 `game-lib.jar`，用 `RWML-Setup.exe --install --jar <路径>` 指定；
-- 发布者打包安装器时可以把官方引擎内置进 exe（`--embedded` 或构建时传入 `-p:GameLibPath=...`），实现离线安装。
-
-请勿使用来源不明的 `game-lib.jar`，也不要替换成自行修改的构建版本，否则扩展接口与校验都可能失效。
+需要 RWML 引擎时，从 [RWPP-Team/RWML Releases](https://github.com/RWPP-Team/RWML/releases) 获取官方发布的 `game-lib.jar`。
 
 ## 项目组成
 
 | 项目 | 输出 | 说明 |
 | --- | --- | --- |
 | `RWML.Win.Core` | `Rwml.Win.Core.dll` | 核心逻辑：游戏定位、安装与恢复、扩展加载与依赖解析、版本约束、仓库客户端、Java 运行时供给、启动计划 |
-| `RWML.Win.Launcher` | `RWML.Launcher.exe` | WPF 启动器，基于 WPF-UI（Fluent 风格），含启动、扩展、仓库、设置、关于五个页面；安装后取代游戏可执行文件，成为 Steam 与桌面快捷方式的入口 |
-| `RWML.Win.Setup` | `RWML-Setup.exe` | 安装程序，提供图形界面与命令行两种模式，发布版内置启动器载荷 |
+| `RWML.Win.Launcher` | `RWML.Launcher.exe` | WPF 启动器，基于 WPF-UI（Fluent 风格），含启动、扩展、仓库、设置、关于五个页面 |
 
 ## 目录结构
 
@@ -142,38 +88,25 @@ RWML-Win/
 │  ├─ Launch/                     启动计划、游戏会话与进程监控
 │  ├─ Repository/                 扩展仓库索引、下载与校验
 │  └─ Versions/                   版本号与版本约束
-├─ RWML.Win.Launcher/             Fluent 启动器
+└─ RWML.Win.Launcher/             Fluent 启动器
 │  └─ Localization/               中英文资源（.resx）与语言偏好
-└─ RWML.Win.Setup/                安装器（窗口、命令行、确认对话框）
 ```
 
-## 构建
+## 构建与发布
 
-需要 .NET 10 SDK 和 Windows 环境：
-
-```bash
-dotnet build RWML.Win.Core/RWML.Win.Core.csproj
-dotnet build RWML.Win.Launcher/RWML.Win.Launcher.csproj
-dotnet build RWML.Win.Setup/RWML.Win.Setup.csproj
-```
-
-Setup 项目在编译前会自动把启动器发布为单文件并打包成 `RWML.Win.Setup/obj/payload/rwmlpayload.launcher.zip` 嵌入自身，因此单独 `dotnet build` 也能得到可用的安装程序（首次构建会多花一点时间，之后命中缓存会跳过）。启动器源码变更后会自动重新打包。该缓存位于中间目录，`dotnet clean` 后会自动重建，仓库根目录不会残留构建产物。
-
-在 Rider 中重新加载项目后，从运行配置下拉菜单选择 `Setup` 或 `Setup-net` 并运行。两个配置都发布 Release、win-x64 单文件到仓库根目录的 `public/`。
-
-| Rider 发布配置 | 产物 | .NET 10 Desktop Runtime |
-| --- | --- | --- |
-| `Setup` | `public/RWML-Setup.exe` | 使用目标机器已安装的 x64 运行时 |
-| `Setup-net` | `public/RWML-Setup-net.exe` | Setup 自带 .NET，可以在未安装运行时的机器上启动。如果启动器需要的系统运行时缺失，Setup 会从微软下载安装、显示进度，再打开 RWML 安装界面。首次安装运行时需要联网和管理员授权 |
-
-这两个 Rider 发布配置也可以从命令行运行。
+普通构建使用 Windows 和 `global.json` 指定的 .NET SDK。
 
 ```powershell
-dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -p:PublishProfile=Setup
-dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -p:PublishProfile=Setup-net
+dotnet build RWML-Win.sln
 ```
 
-两个版本都包含启动器。要同时内置 RWML 引擎，可在对应的 `RWML.Win.Setup/Properties/PublishProfiles/*.pubxml` 文件内设置 `<GameLibPath>D:\build\game-lib.jar</GameLibPath>`，或在对应的发布命令后追加 `-p:GameLibPath=D:\build\game-lib.jar`。未内置时，Setup 会从 GitHub 下载引擎。
+在 Rider 中运行共享配置 **Publish Launcher Installer**。也可以在仓库根目录运行以下命令。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-Launcher.ps1
+```
+
+脚本使用 .NET SDK 构建启动器，通过 NuGet 还原 WiX 构建工具，并缓存用于编译原生窗口组件的 TinyCC。可在 [HTML 界面参考](installer/design/installer-reference.html) 中预览布局。最终产物为 `public/RWML.Win.Launcher/RWML-Setup.exe`。该文件内置 Launcher 的 Windows Installer 程序包。中间产物位于 `artifacts/installer/`。默认产物未签名。
 
 ## 运行时数据
 
@@ -183,8 +116,8 @@ dotnet publish RWML.Win.Setup/RWML.Win.Setup.csproj -p:PublishProfile=Setup-net
 | --- | --- |
 | `data/` | 启动日志 `rwml-win.log`、扩展状态、仓库地址 `repository.properties` 等 |
 | `extensions/` | 已安装的扩展 |
-| `rwml-runtime/` | 安装器或启动器下载的 Java 运行时 |
-| `game-lib.jar.original` | 原版引擎备份，`--restore` 时使用 |
+| `rwml-runtime/` | 启动器下载的 Java 运行时 |
+| `game-lib.jar.original` | 原版引擎备份（旧版安装保留） |
 | `Rusted Warfare.exe.rwml-original` | 原版可执行文件备份 |
 
 ## 链接

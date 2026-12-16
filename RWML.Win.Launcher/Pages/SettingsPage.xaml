@@ -57,54 +57,22 @@
 
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
-                    <TextBlock x:Name="JavaTitle" Text="{x:Static loc:Strings.JavaRuntime}" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="JavaTitle" Text="{x:Static loc:Strings.GlobalJavaTitle}" Style="{StaticResource SectionTitle}" />
                     <TextBlock x:Name="JavaStatus" Style="{StaticResource Muted}" Margin="0,6,0,0" />
                   
-                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <ui:Button x:Name="ProvisionButton" Padding="16,7"
-                                Appearance="Primary" Click="ProvisionClick" />
-                        <ui:Button x:Name="DetectButton" Content="{x:Static loc:Strings.DetectInstalledRuntimes}" Margin="8,0,0,0" Padding="16,7"
-                                Click="DetectClick" />
-                        <ui:Button x:Name="OpenRuntimeButton" Content="{x:Static loc:Strings.OpenRuntimeFolder}" Margin="8,0,0,0" Padding="16,7"
-                                Click="OpenRuntimeClick" />
-                    </StackPanel>
-
-                    <ProgressBar x:Name="JavaProgress" Height="4" Margin="0,14,0,0"
-                                 Minimum="0" Maximum="100" Visibility="Collapsed" />
-                    <TextBlock x:Name="JavaProgressText" Style="{StaticResource Muted}"
-                               Margin="0,8,0,0" Visibility="Collapsed" />
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                <StackPanel>
-                    <TextBlock x:Name="FolderTitle" Text="{x:Static loc:Strings.GameFolder}" Style="{StaticResource SectionTitle}" />
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ui:TextBox x:Name="FolderPath" PreviewKeyDown="FolderPathKeyDown"
-                                    AutomationProperties.Name="{x:Static loc:Strings.GameFolder}" />
-                        <ui:Button x:Name="ChangeFolderButton" Grid.Column="1" Margin="8,0,0,0" Padding="9"
-                                   ToolTip="{x:Static loc:Strings.ChooseFolder}"
-                                   AutomationProperties.Name="{x:Static loc:Strings.ChooseFolder}"
-                                   Click="ChangeFolderClick">
-                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                       FontSize="16" Text="&#xE8B7;" />
-                        </ui:Button>
-                        <ui:Button x:Name="OpenGameButton" Grid.Column="2" Margin="8,0,0,0" Padding="9"
-                                   ToolTip="{x:Static loc:Strings.OpenGameFolder}"
-                                   AutomationProperties.Name="{x:Static loc:Strings.OpenGameFolder}"
-                                   Click="OpenGameClick">
-                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                       FontSize="16" Text="&#xE838;" />
-                        </ui:Button>
-                    </Grid>
-                    <TextBlock x:Name="FolderHint" Text="{x:Static loc:Strings.ChangingTheFolderRestartsTheLauncher}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                    <ui:Button x:Name="OpenDataButton" Content="{x:Static loc:Strings.OpenDataFolder}"
-                               HorizontalAlignment="Left" Margin="0,14,0,0" Padding="16,7" Click="OpenDataClick" />
+                    <DockPanel Margin="0,12,0,0">
+                        <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="{x:Static loc:Strings.ChooseFolder}" Click="BrowseGlobalJavaClick" />
+                        <ui:TextBox x:Name="GlobalJavaPath" AutomationProperties.Name="{x:Static loc:Strings.GlobalJavaTitle}" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Content="{x:Static loc:Strings.SaveGameJava}" Appearance="Primary" Click="SaveGlobalJavaClick" />
+                        <ui:Button Content="{x:Static loc:Strings.DetectInstalledRuntimes}" Margin="8,0,0,0" Click="DetectClick" />
+                        <ui:Button Content="{x:Static loc:Strings.UseDefault}" Margin="8,0,0,0" Click="ResetGlobalJavaClick" />
+                        <ui:Button x:Name="ProvisionButton" Content="{x:Static loc:Strings.InstallSystemJava}"
+                                   Margin="8,0,0,0" Click="ProvisionClick" />
+                    </WrapPanel>
+                    <ProgressBar x:Name="JavaProgress" Height="4" Margin="0,12,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="JavaProgressText" Style="{StaticResource Muted}" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
 

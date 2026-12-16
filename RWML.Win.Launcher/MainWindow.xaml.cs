@@ -17,7 +17,8 @@ namespace Rwml.Win.Launcher;
 
 public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 {
-    private readonly LauncherSession _session;
+    private LauncherSession _session;
+    private readonly List<LauncherSession> _gameSessions = [];
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
     private LauncherTheme _theme;
     private LauncherBackdrop _backdrop;
@@ -28,6 +29,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     public MainWindow(LauncherSession session)
     {
         _session = session;
+        _languagePreference = session.LanguagePreference;
         InitializeComponent();
         WindowChrome.ContentTemplate = (DataTemplate)FindResource("WindowTitleBarTemplate");
         ApplyAppearance(LauncherSettings.Load());
@@ -65,6 +67,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     protected override void OnClosed(EventArgs e)
     {
         _appearanceUpdate?.Abort();
+        foreach (var session in _gameSessions) session.Dispose();
         if (_appearanceSource is { IsDisposed: false } source)
             source.RemoveHook(WatchAppearance);
         base.OnClosed(e);
@@ -135,12 +138,12 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     }
 
 
-    public bool GameActive => _pages.GetValueOrDefault("launch") is LaunchPage { IsActive: true };
+    public bool GameActive => _pages.GetValueOrDefault("launch") is LaunchLibraryPage { IsActive: true };
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_pages.GetValueOrDefault("launch") is LaunchPage { IsRunning: true })
+        if (_pages.GetValueOrDefault("launch") is LaunchLibraryPage { IsRunning: true })
         {
             e.Cancel = true;
             Hide();
@@ -159,6 +162,34 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         if (current is not null) RootNavigation.ReplaceContent(current);
     }
 
+    internal LanguagePreference LanguagePreference => _languagePreference;
+    private readonly LanguagePreference _languagePreference;
+
+    internal LauncherSession GetGameSession(GameProfile game)
+    {
+        if (LauncherSettings.SameDirectory(game.Directory, _session.GameDirectory)) return _session;
+        var existing = _gameSessions.FirstOrDefault(session =>
+            LauncherSettings.SameDirectory(game.Directory, session.GameDirectory));
+        if (existing is not null) return existing;
+
+        var session = _session.ForGame(game.Directory);
+        _gameSessions.Add(session);
+        return session;
+    }
+
+    internal void UpdateGameLabel()
+    {
+        var game = LauncherSettings.Load().DefaultGame;
+        SidebarGame.Text = game?.Name ?? string.Empty;
+        SidebarGame.ToolTip = game?.Directory;
+    }
+
+    internal void RefreshExtensionSections()
+    {
+        if (_pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsLoaded: true } page)
+            page.LoadSections();
+    }
+
     public void Navigate(string key) => RootNavigation.Navigate(key);
 
     private string[] GetExtensionArchives(DragEventArgs e)
@@ -171,7 +202,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         e.Handled = true;
         e.Effects = DragDropEffects.None;
         if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)
-            || _pages.GetValueOrDefault("extensions") is ExtensionsPage { IsImporting: true }
+            || _pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsImporting: true }
             || e.Data.GetData(DataFormats.FileDrop) is not string[] paths)
         {
             return [];
@@ -202,7 +233,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     internal Task ImportExtensionArchivesAsync(string[] archives)
     {
         Navigate("extensions");
-        return ((ExtensionsPage)_pages["extensions"]).ImportFilesAsync(archives);
+        return ((ExtensionManagerPage)_pages["extensions"]).ImportFilesAsync(archives);
     }
 
     private void ApplyLanguage()
@@ -212,12 +243,12 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         WindowChrome.Content = Title;
         BrandTitle.Text = Strings.LauncherBrandName;
         BrandSubtitle.Text = Strings.NativeWindowsLauncher;
-        SidebarGame.Text = Path.GetFileName(_session.GameDirectory);
-        SidebarGame.ToolTip = _session.GameDirectory;
+        UpdateGameLabel();
         SidebarVersion.Text = "RWML Win " + _session.WrapperVersion;
 
         LaunchNav.Content = Strings.Play;
         ExtensionsNav.Content = Strings.ExtensionsTitle;
+        ExtensionCatalogNav.Content = Strings.ExtensionCatalog;
         RepositoryNav.Content = Strings.Repository;
         SettingsNav.Content = Strings.Settings;
         AboutNav.Content = Strings.About;
@@ -236,11 +267,12 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         {
             page = key switch
             {
-                "extensions" => new ExtensionsPage(_session, this),
+                "extensions" => new ExtensionManagerPage(this),
+                "extension-catalog" => new ExtensionCatalogPage(_session, this),
                 "repository" => new RepositoryPage(_session, this),
                 "settings" => new SettingsPage(_session, this),
                 "about" => new AboutPage(_session, this),
-                _ => new LaunchPage(_session, this),
+                _ => new LaunchLibraryPage(_session, this),
             };
             _pages[key] = page;
         }

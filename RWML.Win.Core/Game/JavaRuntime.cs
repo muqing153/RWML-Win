@@ -127,6 +127,49 @@ public static partial class JavaRuntime
         Path.Combine(CacheRoot(), "jdk", "temurin-" + required);
 
     /// <summary>Finds a runtime without touching the network.</summary>
+    public static string NormalizeHome(string input)
+    {
+        var path = input.Trim().Trim('"');
+        if (!Path.IsPathFullyQualified(path))
+            throw new ArgumentException("Select a full Java installation path.");
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var leaf = Path.GetFileName(path);
+        if (leaf.Equals("java.exe", StringComparison.OrdinalIgnoreCase)
+            || leaf.Equals("javaw.exe", StringComparison.OrdinalIgnoreCase))
+            path = Path.GetDirectoryName(path) ?? path;
+        if (Path.GetFileName(path).Equals("bin", StringComparison.OrdinalIgnoreCase))
+            path = Path.GetDirectoryName(path) ?? path;
+        return path;
+    }
+
+    public static string? ResolveForLaunch(string directory)
+    {
+        var settings = Rwml.Win.Core.Config.LauncherSettings.Load();
+        var game = settings.FindGame(directory);
+        var configured = game?.JavaHome ?? settings.GlobalJavaHome;
+        if (configured is not null)
+            return VersionOf(configured) >= RequiredFeatureVersion ? configured : null;
+        return game is null ? Resolve(directory) : BestSystemHome() ?? CachedHome();
+    }
+
+    internal static Task<string> ProvisionForLaunchAsync(string directory,
+        IProgress<JavaProgress>? progress, CancellationToken cancellationToken)
+    {
+        var settings = Rwml.Win.Core.Config.LauncherSettings.Load();
+        var game = settings.FindGame(directory);
+        var configured = game?.JavaHome ?? settings.GlobalJavaHome;
+        if (configured is not null)
+        {
+            if (VersionOf(configured) < RequiredFeatureVersion)
+                throw new InvalidOperationException("Java " + RequiredFeatureVersion
+                    + " or newer is required at the configured path: " + configured);
+            return Task.FromResult(configured);
+        }
+
+        return ProvisionAsync(game is null ? directory : Rwml.Win.Core.Config.LauncherSettings.DataRoot,
+            progress: progress, cancellationToken: cancellationToken);
+    }
+
     public static string? Resolve(string gameDirectory, int required = RequiredFeatureVersion) =>
         ManagedSystemHome(required)
         ?? BundledHome(gameDirectory, required)

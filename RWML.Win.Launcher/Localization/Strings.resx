@@ -355,7 +355,7 @@ Java: {3}</value>
     <value>Java: </value>
   </data>
   <data name="JavaRuntime" xml:space="preserve">
-    <value>Java runtime</value>
+    <value>Java Configuration</value>
   </data>
   <data name="InstallSystemJava" xml:space="preserve">
     <value>Install Java 25 system-wide</value>
@@ -502,7 +502,7 @@ Java: {3}</value>
     <value>Project links</value>
   </data>
   <data name="AboutCredits" xml:space="preserve">
-    <value>Thanks to the RWPP Team for RWML and RWPP.</value>
+    <value>Thanks to 𝓒𝓸𝓷𝓭𝓮𝓷𝓼𝓮𝓭 for supporting this project</value>
   </data>
   <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
     <value>RWML requires Java 25 or later.</value>
@@ -553,7 +553,7 @@ Java: {3}</value>
     <value>Steam entry installed</value>
   </data>
   <data name="SteamStartedThisLauncherAsThe" xml:space="preserve">
-    <value>Steam started this launcher as the game executable, so the folder cannot be changed now. Run RWML-Setup again to move the installation.</value>
+    <value>Steam started this launcher as the game executable, so the folder cannot be changed now. Open RWML Launcher from the Start menu to change folders.</value>
   </data>
   <data name="StillNoJava25RuntimeInstall" xml:space="preserve">
     <value>Still no Java 25 runtime. Install one or let the game download it.</value>
@@ -592,7 +592,7 @@ Java: {3}</value>
     <value>This installation</value>
   </data>
   <data name="AboutDescription" xml:space="preserve">
-    <value>RWML-Win launches Rusted Warfare on Windows and lets you manage RWML extensions and game settings.</value>
+    <value>RWML-Win is a third-party launcher for Rusted Warfare that lets you start the game, manage RWML mods, and tweak launch settings.</value>
   </data>
   <data name="UpdateVersions" xml:space="preserve">
     <value>Installed {0} → {1}</value>
@@ -641,5 +641,83 @@ Java: {3}</value>
   </data>
   <data name="AppearanceTitle" xml:space="preserve">
     <value>Appearance</value>
+  </data>
+  <data name="AddGame" xml:space="preserve">
+    <value>Add game</value>
+  </data>
+  <data name="GameLibrary" xml:space="preserve">
+    <value>Game library</value>
+  </data>
+  <data name="GameName" xml:space="preserve">
+    <value>Game name</value>
+  </data>
+  <data name="AddGameHint" xml:space="preserve">
+    <value>Add a Rusted Warfare installation to get started.</value>
+  </data>
+  <data name="ChangeGameJar" xml:space="preserve">
+    <value>Install or replace game-lib.jar</value>
+  </data>
+  <data name="UseGlobalJava" xml:space="preserve">
+    <value>Use global Java</value>
+  </data>
+  <data name="CustomJavaPath" xml:space="preserve">
+    <value>Custom Java path</value>
+  </data>
+  <data name="SaveGameJava" xml:space="preserve">
+    <value>Save Java configuration</value>
+  </data>
+  <data name="GlobalJavaTitle" xml:space="preserve">
+    <value>Global Java</value>
+  </data>
+  <data name="ExtensionCatalog" xml:space="preserve">
+    <value>Browse extensions</value>
+  </data>
+  <data name="GameNameRequired" xml:space="preserve">
+    <value>Enter a name for this game.</value>
+  </data>
+  <data name="GameNameDuplicate" xml:space="preserve">
+    <value>A game with this name already exists.</value>
+  </data>
+  <data name="GameFolderDuplicate" xml:space="preserve">
+    <value>This game folder has already been added.</value>
+  </data>
+  <data name="InstallLatestGameJar" xml:space="preserve">
+    <value>Install latest RWML game-lib.jar</value>
+  </data>
+  <data name="ChooseLocalGameJar" xml:space="preserve">
+    <value>Choose a local game-lib.jar</value>
+  </data>
+  <data name="GameJarWorking" xml:space="preserve">
+    <value>Installing game-lib.jar…</value>
+  </data>
+  <data name="GameJarInstalled" xml:space="preserve">
+    <value>Installed RWML {0}.</value>
+  </data>
+  <data name="InstallToGame" xml:space="preserve">
+    <value>Install to {0}</value>
+  </data>
+  <data name="InstallToGlobal" xml:space="preserve">
+    <value>Install globally · RWML Win</value>
+  </data>
+  <data name="GlobalPluginInstallFailed" xml:space="preserve">
+    <value>The global extension installation did not complete.</value>
+  </data>
+  <data name="GlobalPluginInstallCancelled" xml:space="preserve">
+    <value>Global extension installation was cancelled.</value>
+  </data>
+  <data name="DefaultGame" xml:space="preserve">
+    <value>Default game</value>
+  </data>
+  <data name="SetDefaultGame" xml:space="preserve">
+    <value>Set as default</value>
+  </data>
+  <data name="ExtensionSource" xml:space="preserve">
+    <value>Extension source</value>
+  </data>
+  <data name="GlobalExtensions" xml:space="preserve">
+    <value>Global extensions</value>
+  </data>
+  <data name="LocalExtensions" xml:space="preserve">
+    <value>Game extensions</value>
   </data>
 </root>

@@ -17,14 +17,21 @@ namespace Rwml.Win.Launcher.Services;
 public sealed class LauncherSession : IDisposable
 {
     private readonly LauncherLog _log;
+    private ExtensionLibrary? _globalReference;
 
-    private LauncherSession(string gameDirectory, string? explicitDirectory,
+    internal bool UsesGlobalExtensions => LauncherSettings.Load().FindGame(GameDirectory)?.UseGlobalExtensions == true;
+    internal ExtensionLibrary GlobalReference => _globalReference ??= CreateLibrary(
+        LauncherSettings.GlobalExtensionDirectory, DataDirectory, Library.State);
+    internal ExtensionLibrary ActiveLibrary => UsesGlobalExtensions ? GlobalReference : Library;
+
+    private LauncherSession(string gameDirectory,
         bool sessionMode, bool managerMode, bool noLauncherMode,
         IReadOnlyList<string> forwarded, string[] startupArchives)
     {
         GameDirectory = gameDirectory;
-        DataDirectory = Path.Combine(gameDirectory, "data");
-        ExtensionDirectory = Path.Combine(gameDirectory, "extensions");
+        DataDirectory = HasGame ? Path.Combine(gameDirectory, "data") : LauncherSettings.DataRoot;
+        ExtensionDirectory = HasGame ? Path.Combine(gameDirectory, "extensions")
+            : Path.Combine(LauncherSettings.DataRoot, "extensions");
         SessionMode = sessionMode;
         ManagerMode = managerMode;
         NoLauncherMode = noLauncherMode;
@@ -33,45 +40,48 @@ public sealed class LauncherSession : IDisposable
 
         Directory.CreateDirectory(DataDirectory);
         LanguagePreference = new LanguagePreference(DataDirectory);
-        LauncherCulture.Apply(LanguagePreference.Language);
 
-        // The engine version is read straight from the installed jar, while the launcher's own
-        // software version is defined by the build (AppInfo.SoftwareVersion). Keeping them separate
-        // means a swapped engine jar is always reported with its real version.
-        var engineVersion = JarVersion.Read(Path.Combine(gameDirectory, GameLocator.JarName));
-        RwmlVersion.UseEngineVersion(engineVersion);
 
-        var dependencyResolver = new ExtensionDependencyResolver(
-            required => string.Format(Strings.ExtensionsUnresolvedDependency, required),
-            () => Strings.ExtensionsSelfDependency);
-        Library = new ExtensionLibrary(ExtensionDirectory, DataDirectory, validate: null, dependencyResolver);
+        Library = CreateLibrary(ExtensionDirectory, DataDirectory);
         Repository = RepositoryClient.Open(Library, DataDirectory);
         WrapperVersion = AppInfo.SoftwareVersion;
-        // Only trust a recorded version when the current jar really is the RWML engine, so a
-        // leftover install record after a restore never reports a phantom engine version.
-        InstalledVersion = engineVersion.Length > 0
-            ? engineVersion
-            : (GameInstaller.IsRwmlJar(Path.Combine(gameDirectory, GameLocator.JarName))
-                ? InstallState.Read(gameDirectory)?.Version ?? string.Empty
-                : string.Empty);
         LogPath = Path.Combine(DataDirectory, "rwml-win.log");
         _log = new LauncherLog(LogPath);
-
-        if (!string.IsNullOrWhiteSpace(explicitDirectory)
-            && GameLocator.IsGameDirectory(explicitDirectory))
-        {
-            var settings = LauncherSettings.Load();
-            if (!string.Equals(settings.GameDirectory, gameDirectory, StringComparison.OrdinalIgnoreCase))
-            {
-                settings.GameDirectory = gameDirectory;
-                settings.Save();
-            }
-        }
 
         Log("Launcher started. Game directory: " + gameDirectory);
     }
 
     public string GameDirectory { get; }
+    public bool HasGame => GameDirectory.Length > 0;
+
+    public void ActivateEngineVersion() => RwmlVersion.UseEngineVersion(InstalledVersion);
+
+    internal LauncherSession ForGame(string directory) =>
+        new(directory, false, ManagerMode, NoLauncherMode, [], []);
+
+    internal ExtensionLibrary LocalManagementLibrary()
+    {
+        var directory = GameExtensionScope.LocalDirectory(GameDirectory);
+        return LauncherSettings.SameDirectory(directory, ExtensionDirectory) ? Library
+            : CreateLibrary(directory, DataDirectory, Library.State);
+    }
+
+    internal static ExtensionLibrary CreateLibrary(string extensions, string data, ExtensionStateStore? state = null) =>
+        new(extensions, data, validate: null, new ExtensionDependencyResolver(
+            required => string.Format(Strings.ExtensionsUnresolvedDependency, required),
+            () => Strings.ExtensionsSelfDependency), state);
+
+    internal RepositoryClient OpenInstallRepository(string? gameDirectory) =>
+        OpenInstallRepository(Repository.Location, gameDirectory, DataDirectory);
+
+    internal static RepositoryClient OpenInstallRepository(Uri index, string? gameDirectory, string tempRoot)
+    {
+        var data = gameDirectory is null ? LauncherSettings.DataRoot : Path.Combine(gameDirectory, "data");
+        var extensions = gameDirectory is null ? LauncherSettings.GlobalExtensionDirectory : Path.Combine(gameDirectory, "extensions");
+        return new RepositoryClient(index, CreateLibrary(extensions, data),
+            temporaryDirectory: Path.Combine(tempRoot, "repository-tmp"),
+            catalogCacheDirectory: Path.Combine(tempRoot, "repository-cache"));
+    }
 
     public string DataDirectory { get; }
 
@@ -92,9 +102,9 @@ public sealed class LauncherSession : IDisposable
     /// </summary>
     public bool NoLauncherMode { get; }
 
-    public IReadOnlyList<string> ForwardedArguments { get; }
+    public IReadOnlyList<string> ForwardedArguments { get; private set; }
 
-    public string[] StartupArchives { get; }
+    public string[] StartupArchives { get; private set; }
 
     internal LanguagePreference LanguagePreference { get; }
 
@@ -105,7 +115,10 @@ public sealed class LauncherSession : IDisposable
 
     public string WrapperVersion { get; }
 
-    public string InstalledVersion { get; }
+    public string InstalledVersion => !HasGame ? string.Empty
+        : JarVersion.Read(GameJar) is { Length: > 0 } version ? version
+        : GameInstaller.IsRwmlJar(GameJar) ? InstallState.Read(GameDirectory)?.Version ?? string.Empty
+        : string.Empty;
 
     public string LogPath { get; }
 
@@ -113,7 +126,7 @@ public sealed class LauncherSession : IDisposable
 
     public string GameJar => Path.Combine(GameDirectory, GameLocator.JarName);
 
-    public bool HasGameExecutable => GameLocator.PreferredExecutable(GameDirectory) is not null;
+    public bool HasGameExecutable => HasGame && GameLocator.PreferredExecutable(GameDirectory) is not null;
 
     public static LauncherSession Create(IReadOnlyList<string> arguments)
     {
@@ -126,17 +139,22 @@ public sealed class LauncherSession : IDisposable
 
         var executable = Environment.ProcessPath
             ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
-        var gameDirectory = ResolveGameDirectory(explicitDirectory, executable);
         var forwarded = LaunchService.ForwardedArguments(arguments);
         var sessionMode = SteamLaunched(arguments) && !managerMode;
+        var gameDirectory = ResolveGameDirectory(explicitDirectory, executable, sessionMode || noLauncherMode);
+        var session = new LauncherSession(gameDirectory, sessionMode, managerMode, noLauncherMode,
+            forwarded, []);
+        LauncherCulture.Apply(session.LanguagePreference.Language);
+        session.ActivateEngineVersion();
         // Explorer passes absolute file paths when files are dropped onto the executable.
         // Require an archive-only invocation so paths used as game option values stay intact.
         var startupArchives = !sessionMode && !noLauncherMode && forwarded.All(path =>
             Path.IsPathFullyQualified(path) && IsExtensionArchive(path))
             ? forwarded.ToArray()
             : [];
-        return new LauncherSession(gameDirectory, explicitDirectory, sessionMode,
-            managerMode, noLauncherMode, startupArchives.Length == 0 ? forwarded : [], startupArchives);
+        session.StartupArchives = startupArchives;
+        if (startupArchives.Length > 0) session.ForwardedArguments = [];
+        return session;
     }
 
     internal static bool IsExtensionArchive(string path) =>
@@ -166,11 +184,9 @@ public sealed class LauncherSession : IDisposable
         return !string.IsNullOrWhiteSpace(gameId) && gameId != "0";
     }
 
-    public string? FindJavaHome() => JavaRuntime.Resolve(GameDirectory);
+    public string? FindJavaHome() => HasGame ? JavaRuntime.ResolveForLaunch(GameDirectory) : null;
 
-    public string? BundledJavaHome() => JavaRuntime.BundledHome(GameDirectory);
-
-    public bool IsEntryInstalled() => SetupService.HasEntry(GameDirectory);
+    public bool IsEntryInstalled() => HasGame && SetupService.HasEntry(GameDirectory);
 
     public void UseRepositoryIndex(string url)
     {
@@ -189,13 +205,14 @@ public sealed class LauncherSession : IDisposable
 
     public void Dispose() => Repository.Dispose();
 
-    private static string ResolveGameDirectory(string? explicitDirectory, string launcherPath)
+    private static string ResolveGameDirectory(string? explicitDirectory, string launcherPath, bool requiresGame)
     {
         if (!string.IsNullOrWhiteSpace(explicitDirectory))
         {
             var full = Path.GetFullPath(explicitDirectory.Trim('"'));
             if (GameLocator.IsGameDirectory(full))
             {
+                RememberExisting(full);
                 return full;
             }
 
@@ -204,51 +221,38 @@ public sealed class LauncherSession : IDisposable
                 + GameLocator.Executable + ":\n\n" + full);
         }
 
-        // The wrapper knows where it was installed, so its own location beats a stale setting.
         var installed = LaunchService.InstalledGameDirectory(launcherPath);
-        if (installed is not null)
-        {
-            return installed;
-        }
-
         var settings = LauncherSettings.Load();
-        if (!string.IsNullOrWhiteSpace(settings.GameDirectory)
-            && GameLocator.IsGameDirectory(settings.GameDirectory))
+        var directory = (requiresGame ? installed : null)
+            ?? (GameLocator.IsGameDirectory(settings.GameDirectory) ? settings.GameDirectory : null)
+            ?? settings.Games.FirstOrDefault(game => GameLocator.IsGameDirectory(game.Directory))?.Directory
+            ?? installed
+            ?? (requiresGame ? GameLocator.Detect() : null);
+        if (directory is not null)
         {
-            return Path.GetFullPath(settings.GameDirectory);
+            directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+            RememberExisting(directory);
+            return directory;
         }
 
-        var detected = GameLocator.Detect();
-        return detected ?? PromptForGameDirectory();
+        if (requiresGame) throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
+        return string.Empty;
     }
 
-    private static string PromptForGameDirectory()
+    private static void RememberExisting(string directory)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = Strings.SelectTheRustedWarfareGameFolder,
-            Multiselect = false,
-        };
+        var settings = LauncherSettings.Load();
+        if (settings.FindGame(directory) is not null) return;
 
-        while (true)
-        {
-            if (dialog.ShowDialog() != true)
-            {
-                throw new OperationCanceledException();
-            }
+        var name = Path.GetFileName(directory);
+        var unique = name;
+        for (var suffix = 2; settings.Games.Any(game =>
+                 game.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); suffix++)
+            unique = $"{name} ({suffix})";
 
-            var selected = dialog.FolderName;
-            if (GameLocator.IsGameDirectory(selected))
-            {
-                return Path.GetFullPath(selected);
-            }
-
-            var message = Strings.ChooseGameFolderAgain;
-            // Early bootstrap, before any window exists: show a plain message box synchronously
-            // so the folder-selection loop can wait for the user.
-            System.Windows.MessageBox.Show(message, "RWML",
-                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-        }
+        settings.Games.Add(new GameProfile(unique, directory, JavaRuntime.BundledHome(directory)));
+        settings.GameDirectory ??= directory;
+        settings.Save();
     }
 
     private static string? Option(IReadOnlyList<string> arguments, string name)

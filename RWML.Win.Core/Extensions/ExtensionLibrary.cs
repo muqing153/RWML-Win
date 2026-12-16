@@ -63,12 +63,12 @@ public sealed partial class ExtensionLibrary
     }
 
     public ExtensionLibrary(string extensionDirectory, string dataDirectory, Action<string>? validate,
-        ExtensionDependencyResolver dependencyResolver)
+        ExtensionDependencyResolver dependencyResolver, ExtensionStateStore? state = null)
     {
         _directory = Path.GetFullPath(extensionDirectory);
         _backupDirectory = _directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             + "-backup";
-        _state = ExtensionStateStore.Open(dataDirectory);
+        _state = state ?? ExtensionStateStore.Open(dataDirectory);
         _validate = validate;
         _dependencyResolver = dependencyResolver;
     }

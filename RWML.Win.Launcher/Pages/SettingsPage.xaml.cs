@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Launcher.Dialogs;
@@ -17,7 +16,6 @@ public partial class SettingsPage : UserControl
     private readonly MainWindow _window;
     private bool _applying;
     private bool _busy;
-    private string? _runtimeDirectory;
 
     public SettingsPage(LauncherSession session, MainWindow window)
     {
@@ -36,7 +34,6 @@ public partial class SettingsPage : UserControl
     private void ApplyLabels()
     {
         LogTitle.Text = Strings.LauncherLog + _session.LogPath;
-        FolderPath.Text = _session.GameDirectory;
     }
 
     private sealed record AppearanceChoice<T>(T Value, string Label);
@@ -101,40 +98,24 @@ public partial class SettingsPage : UserControl
                     : choice.Name))
             .ToArray();
         LanguageBox.ItemsSource = choices;
-        LanguageBox.SelectedItem = choices.FirstOrDefault(choice => choice.Tag == _session.LanguagePreference.Language)
+        LanguageBox.SelectedItem = choices.FirstOrDefault(choice => choice.Tag == _window.LanguagePreference.Language)
             ?? choices[0];
         _applying = false;
     }
 
     private void RefreshJava()
     {
-        var system = JavaRuntime.BestSystemHome(required: 1);
-        var systemVersion = JavaRuntime.VersionOf(system);
-        var needsUpgrade = systemVersion > 0 && systemVersion < JavaRuntime.RequiredFeatureVersion;
-        var bundled = _session.BundledJavaHome();
-        var current = _session.FindJavaHome();
-        if (system is not null)
-        {
-            var source = needsUpgrade ? Strings.JavaUpgradeRequired : Strings.JavaSystemRuntime;
-            JavaStatus.Text = Strings.JavaVersionLabel + systemVersion + " · " + source + "\n" + system;
-        }
-        else if (current is null)
-        {
-            JavaStatus.Text = Strings.NoJava25RuntimeFoundYet;
-        }
-        else
-        {
-            var source = bundled is not null
-                ? Strings.BundledWithTheGame
-                : Strings.SystemOrCachedRuntime;
-            JavaStatus.Text = Strings.JavaVersionLabel + JavaRuntime.VersionOf(current) + " · " + source + "\n" + current;
-        }
-
-        _runtimeDirectory = system ?? current;
-        OpenRuntimeButton.IsEnabled = _runtimeDirectory is not null;
-        ProvisionButton.Content = needsUpgrade ? Strings.UpgradeSystemJava : Strings.InstallSystemJava;
+        var configured = LauncherSettings.Load().GlobalJavaHome;
+        var detected = JavaRuntime.BestSystemHome(required: 1) ?? JavaRuntime.CachedHome();
+        GlobalJavaPath.Text = configured ?? string.Empty;
+        var home = configured ?? detected;
+        var version = JavaRuntime.VersionOf(home);
+        var systemVersion = JavaRuntime.VersionOf(JavaRuntime.BestSystemHome(required: 1));
+        ProvisionButton.Content = systemVersion > 0 ? Strings.UpgradeSystemJava : Strings.InstallSystemJava;
         ProvisionButton.IsEnabled = !_busy && systemVersion < JavaRuntime.RequiredFeatureVersion;
-        DetectButton.IsEnabled = !_busy;
+        JavaStatus.Text = version >= JavaRuntime.RequiredFeatureVersion
+            ? Strings.JavaVersionLabel + version + " · " + home
+            : Strings.Java25Missing + (home is null ? string.Empty : "\n" + home);
     }
 
     private void RefreshWrapper()
@@ -192,7 +173,6 @@ public partial class SettingsPage : UserControl
 
         _busy = true;
         ProvisionButton.IsEnabled = false;
-        DetectButton.IsEnabled = false;
         try
         {
             var action = (string)ProvisionButton.Content;
@@ -204,7 +184,6 @@ public partial class SettingsPage : UserControl
 
             JavaProgress.Visibility = Visibility.Visible;
             JavaProgress.IsIndeterminate = true;
-            JavaProgressText.Visibility = Visibility.Visible;
             JavaProgressText.Text = Strings.PreparingJava25;
             var executable = Environment.ProcessPath
                 ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
@@ -226,7 +205,6 @@ public partial class SettingsPage : UserControl
                 ?? throw new IOException(Strings.JavaSystemInstallFailed);
             _session.Log("Installed Java 25: " + home);
             JavaProgressText.Text = Strings.Java25IsReady + home;
-            RefreshWrapper();
         }
         catch (Exception failure)
         {
@@ -246,114 +224,41 @@ public partial class SettingsPage : UserControl
     private void DetectClick(object sender, RoutedEventArgs e)
     {
         JavaRuntime.RefreshDetection();
+        var input = GlobalJavaPath.Text;
         RefreshJava();
-        JavaProgressText.Visibility = Visibility.Visible;
-        JavaProgressText.Text = _session.FindJavaHome() is { } home
-            ? Strings.Using + home
-            : Strings.StillNoJava25RuntimeInstall;
+        if (string.IsNullOrWhiteSpace(input) && string.IsNullOrWhiteSpace(GlobalJavaPath.Text))
+            GlobalJavaPath.Text = JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? string.Empty;
+        else if (!string.IsNullOrWhiteSpace(input))
+            GlobalJavaPath.Text = input;
     }
 
-    private void OpenRuntimeClick(object sender, RoutedEventArgs e)
+    private void BrowseGlobalJavaClick(object sender, RoutedEventArgs e)
     {
-        if (_runtimeDirectory is not null) Open(_runtimeDirectory);
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.GlobalJavaTitle };
+        if (Directory.Exists(GlobalJavaPath.Text)) dialog.InitialDirectory = GlobalJavaPath.Text;
+        if (dialog.ShowDialog(_window) == true) GlobalJavaPath.Text = dialog.FolderName;
     }
 
-    private void ChangeFolderClick(object sender, RoutedEventArgs e)
+    private void SaveGlobalJavaClick(object sender, RoutedEventArgs e) => SaveGlobalJava(GlobalJavaPath.Text);
+    private void ResetGlobalJavaClick(object sender, RoutedEventArgs e) => SaveGlobalJava(null);
+
+    private void SaveGlobalJava(string? input)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog
-        {
-            Title = Strings.SelectTheRustedWarfareGameFolder,
-            Multiselect = false,
-            InitialDirectory = Directory.Exists(FolderPath.Text) ? FolderPath.Text : _session.GameDirectory,
-        };
-        if (dialog.ShowDialog(_window) != true)
-        {
-            return;
-        }
-
-        ChangeGameFolder(dialog.FolderName);
-    }
-
-    private void FolderPathKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        ChangeGameFolder(FolderPath.Text);
-    }
-
-    private void ChangeGameFolder(string input)
-    {
-        if (_window.GameActive)
-        {
-            ShowError(Strings.ExitTheGameBeforeSwitchingFolders);
-            return;
-        }
-
-        var folder = input.Trim().Trim('"');
-        if (!Path.IsPathFullyQualified(folder) || !GameLocator.IsGameDirectory(folder))
-        {
-            ShowError(Strings.ThisFolderDoesNotContainGame);
-            return;
-        }
-
-        var fullPath = Path.GetFullPath(folder);
-        if (string.Equals(Path.TrimEndingDirectorySeparator(fullPath),
-            Path.TrimEndingDirectorySeparator(_session.GameDirectory), StringComparison.OrdinalIgnoreCase))
-        {
-            FolderPath.Text = _session.GameDirectory;
-            return;
-        }
-
-        if (_session.SessionMode)
-        {
-            ShowError(Strings.SteamStartedThisLauncherAsThe);
-            return;
-        }
-
-        var settings = LauncherSettings.Load();
-        settings.GameDirectory = fullPath;
         try
         {
+            var home = input is null ? null : JavaRuntime.NormalizeHome(input);
+            if (home is not null && JavaRuntime.VersionOf(home) < JavaRuntime.RequiredFeatureVersion)
+                throw new ArgumentException(Strings.Java25Missing);
+            var settings = LauncherSettings.Load();
+            settings.GlobalJavaHome = home;
             settings.Save();
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-        {
-            ShowError(failure.Message);
-            return;
-        }
-
-        RestartLauncher();
-    }
-
-    private void RestartLauncher()
-    {
-        var executable = Environment.ProcessPath
-            ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
-        try
-        {
-            var restart = new ProcessStartInfo
-            {
-                FileName = executable,
-                WorkingDirectory = AppContext.BaseDirectory,
-                UseShellExecute = false,
-            };
-            restart.Environment["RWML_RESTART_PARENT"] = Environment.ProcessId.ToString();
-            Process.Start(restart);
-            Application.Current.Shutdown(0);
+            RefreshJava();
         }
         catch (Exception failure)
         {
             ShowError(failure.Message);
         }
     }
-
-    private void OpenDataClick(object sender, RoutedEventArgs e)
-    {
-        Directory.CreateDirectory(_session.DataDirectory);
-        Open(_session.DataDirectory);
-    }
-
-    private void OpenGameClick(object sender, RoutedEventArgs e) => Open(_session.GameDirectory);
 
     private void OpenLogClick(object sender, RoutedEventArgs e)
     {

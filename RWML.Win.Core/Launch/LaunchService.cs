@@ -4,6 +4,7 @@
 //       生成进程启动信息并启动游戏；同时负责命令行参数清理与游戏目录解析。
 // ============================================================
 using System.Diagnostics;
+using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
 
 namespace Rwml.Win.Core.Launch;
@@ -99,7 +100,7 @@ public static class LaunchService
             // 原生可执行文件会先启动自带的 Java 13；较旧的 RWML 版本即使带有
             // --rwml-no-launcher 也会在查找更新 JVM 之前弹出 Swing 对话框，因此这里先
             // 直接准备受管的 JVM 运行时，绕开该对话框。
-            var home = await Task.Run(() => JavaRuntime.ProvisionAsync(directory,
+            var home = await Task.Run(() => JavaRuntime.ProvisionForLaunchAsync(directory,
                 progress: progress, cancellationToken: cancellationToken), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var java = JavaRuntime.JavaExecutable(home)
@@ -176,20 +177,26 @@ public static class LaunchService
         CancellationToken cancellationToken = default)
     {
         var reservation = GameInstance.Reserve();
+        GameExtensionScope? extensions = null;
         try
         {
             var plan = await CreatePlanAsync(gameDirectory, forwarded, progress, cancellationToken);
             await Task.Run(() => GameInstance.CheckExisting(log), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            var profile = LauncherSettings.Load().FindGame(plan.WorkingDirectory);
+            extensions = await Task.Run(() => GameExtensionScope.Prepare(plan.WorkingDirectory,
+                plan.ExpectsRwmlStaging && profile?.UseGlobalExtensions == true, cancellationToken), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var info = BuildStartInfo(plan);
             log?.Invoke("Launching: " + Describe(info));
             // 互斥体的处置权移交给监视器，随游戏进程退出一起释放。
-            return LaunchMonitor.Start(info, log, reservation, plan.ExpectsRwmlStaging);
+            return LaunchMonitor.Start(info, log, reservation, plan.ExpectsRwmlStaging, extensions);
         }
         catch
         {
             // 任一前置步骤失败都要立即释放预留，避免后续启动被误判为已有实例。
-            reservation.Dispose();
+            try { extensions?.Dispose(); }
+            finally { reservation.Dispose(); }
             throw;
         }
     }

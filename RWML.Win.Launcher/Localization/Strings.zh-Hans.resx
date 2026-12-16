@@ -355,7 +355,7 @@ Java：{3}</value>
     <value>Java：</value>
   </data>
   <data name="JavaRuntime" xml:space="preserve">
-    <value>Java 运行时</value>
+    <value>Java 配置</value>
   </data>
   <data name="InstallSystemJava" xml:space="preserve">
     <value>全局安装 Java 25</value>
@@ -502,7 +502,7 @@ Java：{3}</value>
     <value>项目链接</value>
   </data>
   <data name="AboutCredits" xml:space="preserve">
-    <value>感谢 𝓒𝓸𝓷𝓭𝓮𝓷𝓼𝓮𝓭 开发的 RWML以及RWPP</value>
+    <value>感谢 𝓒𝓸𝓷𝓭𝓮𝓷𝓼𝓮𝓭 对本项目的支持</value>
   </data>
   <data name="RWMLNeedsJava25InstallingIt" xml:space="preserve">
     <value>RWML 需要 Java 25 或更高版本。</value>
@@ -553,7 +553,7 @@ Java：{3}</value>
     <value>Steam 入口已接管</value>
   </data>
   <data name="SteamStartedThisLauncherAsThe" xml:space="preserve">
-    <value>Steam 已将当前启动器作为游戏入口启动，无法立即更改目录。请重新运行安装程序以迁移安装。</value>
+    <value>Steam 已将启动器作为游戏入口运行。请从开始菜单打开 RWML Launcher，再更换游戏目录。</value>
   </data>
   <data name="StillNoJava25RuntimeInstall" xml:space="preserve">
     <value>仍未找到 Java 25 运行时。请安装，或让游戏自动下载。</value>
@@ -592,7 +592,7 @@ Java：{3}</value>
     <value>当前安装</value>
   </data>
   <data name="AboutDescription" xml:space="preserve">
-    <value>RWML-Win 是《铁锈战争》的 Windows 启动器，可启动游戏、管理 RWML 扩展和调整启动设置。</value>
+    <value>RWML-Win 是《铁锈战争》的第三方启动器，可启动游戏、管理 RWML 扩展和调整启动设置。</value>
   </data>
   <data name="UpdateVersions" xml:space="preserve">
     <value>已安装 {0} → {1}</value>
@@ -641,5 +641,83 @@ Java：{3}</value>
   </data>
   <data name="AppearanceTitle" xml:space="preserve">
     <value>外观</value>
+  </data>
+  <data name="AddGame" xml:space="preserve">
+    <value>添加游戏</value>
+  </data>
+  <data name="GameLibrary" xml:space="preserve">
+    <value>游戏库</value>
+  </data>
+  <data name="GameName" xml:space="preserve">
+    <value>游戏名称</value>
+  </data>
+  <data name="AddGameHint" xml:space="preserve">
+    <value>添加一个 Rusted Warfare 安装目录即可开始。</value>
+  </data>
+  <data name="ChangeGameJar" xml:space="preserve">
+    <value>安装或更换 game-lib.jar</value>
+  </data>
+  <data name="UseGlobalJava" xml:space="preserve">
+    <value>使用全局 Java</value>
+  </data>
+  <data name="CustomJavaPath" xml:space="preserve">
+    <value>自定义 Java 路径</value>
+  </data>
+  <data name="SaveGameJava" xml:space="preserve">
+    <value>保存 Java 配置</value>
+  </data>
+  <data name="GlobalJavaTitle" xml:space="preserve">
+    <value>全局 Java</value>
+  </data>
+  <data name="ExtensionCatalog" xml:space="preserve">
+    <value>浏览插件</value>
+  </data>
+  <data name="GameNameRequired" xml:space="preserve">
+    <value>请输入游戏名称。</value>
+  </data>
+  <data name="GameNameDuplicate" xml:space="preserve">
+    <value>该游戏名称已存在。</value>
+  </data>
+  <data name="GameFolderDuplicate" xml:space="preserve">
+    <value>这个游戏目录已经添加。</value>
+  </data>
+  <data name="InstallLatestGameJar" xml:space="preserve">
+    <value>安装最新的 RWML game-lib.jar</value>
+  </data>
+  <data name="ChooseLocalGameJar" xml:space="preserve">
+    <value>选择本地 game-lib.jar</value>
+  </data>
+  <data name="GameJarWorking" xml:space="preserve">
+    <value>正在安装 game-lib.jar…</value>
+  </data>
+  <data name="GameJarInstalled" xml:space="preserve">
+    <value>已安装 RWML {0}。</value>
+  </data>
+  <data name="InstallToGame" xml:space="preserve">
+    <value>安装到游戏「{0}」</value>
+  </data>
+  <data name="InstallToGlobal" xml:space="preserve">
+    <value>全局安装 · RWML Win</value>
+  </data>
+  <data name="GlobalPluginInstallFailed" xml:space="preserve">
+    <value>全局插件安装未完成。</value>
+  </data>
+  <data name="GlobalPluginInstallCancelled" xml:space="preserve">
+    <value>已取消全局插件安装。</value>
+  </data>
+  <data name="DefaultGame" xml:space="preserve">
+    <value>默认游戏</value>
+  </data>
+  <data name="SetDefaultGame" xml:space="preserve">
+    <value>设为默认游戏</value>
+  </data>
+  <data name="ExtensionSource" xml:space="preserve">
+    <value>拓展来源</value>
+  </data>
+  <data name="GlobalExtensions" xml:space="preserve">
+    <value>全局拓展</value>
+  </data>
+  <data name="LocalExtensions" xml:space="preserve">
+    <value>游戏内拓展</value>
   </data>
 </root>

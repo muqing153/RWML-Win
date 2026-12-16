@@ -18,6 +18,8 @@ public sealed class ExtensionItem : INotifyPropertyChanged
     private readonly string _name;
 
     private readonly string _description;
+    private readonly bool _global;
+    private readonly bool _reference;
 
 
     private bool _enabled;
@@ -26,8 +28,10 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     private string _problem;
 
-    public ExtensionItem(ExtensionEntry entry, int archiveCount)
+    public ExtensionItem(ExtensionEntry entry, int archiveCount, bool global = false, bool reference = false)
     {
+        _global = global;
+        _reference = reference;
         Entry = entry;
         ArchiveCount = archiveCount;
         RemoveText = Strings.ExtensionsRemove;
@@ -61,9 +65,11 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     public bool Enabled => _enabled;
 
-    public bool ToggleEnabled => Entry.Valid;
+    public bool ToggleEnabled => !_global && Entry.Valid;
 
-    public Visibility ProblemVisibility => string.IsNullOrEmpty(_problem)
+    public Visibility ToggleVisibility => _global ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility ProblemVisibility => (_global && Entry.Valid) || string.IsNullOrEmpty(_problem)
         ? Visibility.Collapsed
         : Visibility.Visible;
 
@@ -99,9 +105,9 @@ public sealed class ExtensionItem : INotifyPropertyChanged
     private void OnPropertyChanged(string name) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-    public bool CanRemove => !Entry.BuiltIn && !string.IsNullOrEmpty(Entry.Source);
+    public bool CanRemove => !_reference && !Entry.BuiltIn && !string.IsNullOrEmpty(Entry.Source);
 
-    public bool CanChooseVersion => Entry.Valid && ArchiveCount > 1;
+    public bool CanChooseVersion => !_global && Entry.Valid && ArchiveCount > 1;
 
     public string RemoveText { get; }
 

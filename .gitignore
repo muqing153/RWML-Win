@@ -40,6 +40,8 @@ logs/
 .codeartsdoer/
 .security/
 .codex/
+.dotnet/
+scripts/
 
 # ── 临时文件 ──
 tmp/

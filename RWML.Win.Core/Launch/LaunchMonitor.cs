@@ -85,7 +85,8 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="log">可选日志回调，用于输出诊断信息。</param>
     /// <param name="reservation">游戏实例互斥体，随进程退出一起释放。</param>
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
-    private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation, bool expectsRwmlStaging)
+    private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation, bool expectsRwmlStaging,
+        GameExtensionScope? extensions)
     {
         _process = process;
         _expectsRwmlStaging = expectsRwmlStaging;
@@ -94,6 +95,7 @@ public sealed class LaunchMonitor : IDisposable
         _completion = Task.Run(() =>
         {
             using (reservation)
+            using (extensions)
             {
                 process.WaitForExit();
                 // 崩溃报告中也要包含最后的 stderr 行，即使暂存阶段已经结束。
@@ -140,7 +142,7 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
     /// <returns>已开始读取输出的监视器实例。</returns>
     public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, Mutex? reservation = null,
-        bool expectsRwmlStaging = true)
+        bool expectsRwmlStaging = true, GameExtensionScope? extensions = null)
     {
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
@@ -148,7 +150,7 @@ public sealed class LaunchMonitor : IDisposable
         info.StandardErrorEncoding = Encoding.UTF8;
         var process = Process.Start(info)
             ?? throw new InvalidOperationException("Windows did not start the game process.");
-        return new LaunchMonitor(process, log, reservation, expectsRwmlStaging);
+        return new LaunchMonitor(process, log, reservation, expectsRwmlStaging, extensions);
     }
 
     /// <summary>
@@ -389,12 +391,15 @@ public sealed class LaunchMonitor : IDisposable
     /// <summary>释放被监视的进程句柄。</summary>
     public void Dispose()
     {
-        try
+        if (_completion.IsCompleted)
         {
             _process.Dispose();
+            return;
         }
-        catch (Exception)
-        {
-        }
+
+        // The completion task still needs the process handle to wait for exit before
+        // restoring the game's local extensions directory.
+        _ = _completion.ContinueWith(_ => _process.Dispose(), CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 }

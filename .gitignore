@@ -39,6 +39,7 @@ logs/
 # ── 本地工具 / 安全目录 ──
 .codeartsdoer/
 .security/
+.codex/
 
 # ── 临时文件 ──
 tmp/

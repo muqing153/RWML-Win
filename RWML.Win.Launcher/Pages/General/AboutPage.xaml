@@ -9,30 +9,30 @@
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="{x:Static loc:Strings.LauncherTitle}" Style="{StaticResource SectionTitle}"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock x:Name="ProductVersion" Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                    <TextBlock x:Name="ProductDescription" Text="{x:Static loc:Strings.AboutDescription}" TextWrapping="Wrap" Margin="0,12,0,0"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <WrapPanel>
+                        <TextBlock Text="RWML-Win" Style="{StaticResource SectionTitle}" />
+                        <TextBlock x:Name="ProductVersion" Style="{StaticResource Muted}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </WrapPanel>
+                    <TextBlock Text="{x:Static loc:Strings.AboutDescription}" Style="{StaticResource BodySecondary}"
+                               TextWrapping="Wrap" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock x:Name="DetailsTitle" Text="{x:Static loc:Strings.ThisInstallation}" Style="{StaticResource SectionTitle}" />
-                    <TextBlock x:Name="DetailsText" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                    <TextBlock Text="{x:Static loc:Strings.ThisInstallation}" Style="{StaticResource SectionTitle}" />
+                    <TextBox x:Name="InstallationPath" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                             AutomationProperties.Name="{x:Static loc:Strings.RwmlWinInstallationPath}" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock x:Name="LinksTitle" Text="{x:Static loc:Strings.ProjectLinks}" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel Margin="0,4,0,0">
-                        <ui:Button x:Name="RwmlButton" Content="{x:Static loc:Strings.RWMLOnGitHub}" Margin="0,8,8,0" Padding="{StaticResource ControlPadding}" Click="RwmlClick" />
-                        <ui:Button x:Name="ReleasesButton" Content="{x:Static loc:Strings.EngineReleases}" Margin="0,8,8,0" Padding="{StaticResource ControlPadding}"
-                                Click="ReleasesClick" />
-                        <ui:Button x:Name="RepositoryButton" Content="{x:Static loc:Strings.ExtensionRepository}" Margin="0,8,0,0" Padding="{StaticResource ControlPadding}"
-                                Click="RepositoryClick" />
+                    <TextBlock Text="{x:Static loc:Strings.ProjectLinks}" Style="{StaticResource SectionTitle}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <ui:Button Content="RWML-Win" Margin="0,0,8,0" Padding="{StaticResource ControlPadding}" Click="RwmlWinClick" />
+                        <ui:Button Content="RWML" Padding="{StaticResource ControlPadding}" Click="RwmlClick" />
                     </WrapPanel>
                 </StackPanel>
             </Border>

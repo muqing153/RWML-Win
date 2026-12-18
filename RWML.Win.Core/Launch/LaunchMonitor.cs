@@ -23,12 +23,24 @@ public readonly record struct StagingOutcome(
     int LastPercent,
     int? ExitCode);
 
+public interface ILaunchMonitor : IDisposable
+{
+    string RecentLog { get; }
+    IReadOnlyList<string> LoadedIds { get; }
+    IReadOnlyList<string> Problems { get; }
+    bool HasExited { get; }
+    Task<int> Completion { get; }
+    event Action<StagingProgress>? ProgressChanged;
+    Task<StagingOutcome> WaitForStagingAsync(CancellationToken cancellationToken = default);
+    void Stop();
+}
+
 /// <summary>
 /// 以重定向方式启动游戏，并把 RWML 的扩展暂存进度实时转给启动器。
 /// 标准输出与标准错误两条管道必须持续读取，否则管道缓冲区写满后游戏进程会被阻塞。
 /// 实例在存活期间持有被监视的进程，并通过 <c>Completion</c> 暴露等待退出的任务。
 /// </summary>
-public sealed class LaunchMonitor : IDisposable
+public sealed class LaunchMonitor : ILaunchMonitor
 {
     /// <summary>收到就绪或问题信号后额外等待的宽限时间，用于接收稍晚到达的 stderr 行。</summary>
     private static readonly TimeSpan StagingGrace = TimeSpan.FromMilliseconds(900);
@@ -86,7 +98,7 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="reservation">游戏实例互斥体，随进程退出一起释放。</param>
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
     private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation, bool expectsRwmlStaging,
-        GameExtensionScope? extensions)
+        IDisposable? extensions)
     {
         _process = process;
         _expectsRwmlStaging = expectsRwmlStaging;
@@ -118,6 +130,10 @@ public sealed class LaunchMonitor : IDisposable
     /// <summary>被监视的游戏进程。</summary>
     public Process Process => _process;
 
+    public bool HasExited => _process.HasExited;
+
+    public void Stop() => _process.Kill(entireProcessTree: true);
+
     /// <summary>等待游戏进程退出的任务，结果为退出码。</summary>
     public Task<int> Completion => _completion;
 
@@ -142,7 +158,7 @@ public sealed class LaunchMonitor : IDisposable
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
     /// <returns>已开始读取输出的监视器实例。</returns>
     public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, Mutex? reservation = null,
-        bool expectsRwmlStaging = true, GameExtensionScope? extensions = null)
+        bool expectsRwmlStaging = true, IDisposable? extensions = null)
     {
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;

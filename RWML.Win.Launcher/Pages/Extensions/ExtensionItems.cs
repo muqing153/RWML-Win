@@ -157,26 +157,23 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 public sealed class BrowseItem
 {
     public BrowseItem(CatalogEntry entry, string? installedVersion, bool preview,
-        bool supported)
+        bool supported, string? installVersion, bool hasUpdate)
     {
         Entry = entry;
         InstalledVersion = installedVersion;
         IsPreview = preview;
         Supported = supported;
-        ActionText = installedVersion is null
-            ? Strings.ExtensionsInstall
-            : ExtensionVersion.Compare(entry.Version, installedVersion) > 0
-                ? Strings.ExtensionsUpdate
-                : Strings.ExtensionsReinstall;
+        InstallVersion = installVersion ?? entry.Version;
+        HasUpdate = hasUpdate;
+        ActionText = GetActionText(installedVersion, hasUpdate);
         InstalledText = installedVersion is null
             ? Strings.ExtensionsNotInstalled
             : Strings.ExtensionsInstalledVersion + ": " + installedVersion;
         PreviewText = Strings.ExtensionsDownloadPreview.Replace("{0}", entry.Version);
-        TagsText = entry.Tags.Count > 0 ? string.Join(" · ", entry.Tags) : string.Empty;
+        TagsText = string.Join(" · ", entry.Categories.Concat(entry.Platforms).Concat(entry.Tags).Distinct());
         DownloadsText = entry.Downloads > 0
             ? Strings.ExtensionsDownloads + ": " + entry.Downloads.ToString("N0")
             : string.Empty;
-        HomepageText = Strings.ExtensionsHomepage;
         NotesText = entry.Notes;
         Summary = string.IsNullOrWhiteSpace(entry.Summary) ? entry.Description : entry.Summary;
     }
@@ -207,21 +204,23 @@ public sealed class BrowseItem
 
     public string PreviewText { get; }
 
-    public string HomepageText { get; }
-
     public string NotesText { get; }
 
-    public string Homepage => Entry.Homepage;
+    public string InstallVersion { get; }
 
-    public bool CanInstall => Supported && (IsPreview || Entry.ArtifactsFor("jvm").Count > 0);
+    public bool HasUpdate { get; }
+
+    internal static string GetActionText(string? installedVersion, bool hasUpdate) =>
+        hasUpdate ? Strings.ExtensionsUpdate
+            : installedVersion is null ? Strings.ExtensionsInstall : Strings.ExtensionsReinstall;
+
+    public bool CanInstall => Supported;
 
     public Visibility PreviewVisibility => IsPreview ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility TagsVisibility => TagsText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility DownloadsVisibility => DownloadsText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility HomepageVisibility => Homepage.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility NotesVisibility => NotesText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 }

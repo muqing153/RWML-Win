@@ -243,7 +243,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         LaunchNav.Content = Strings.Play;
         ExtensionsNav.Content = Strings.ExtensionsTitle;
         ExtensionCatalogNav.Content = Strings.ExtensionCatalog;
-        RepositoryNav.Content = Strings.Repository;
         SettingsNav.Content = Strings.Settings;
         AboutNav.Content = Strings.About;
     }
@@ -263,7 +262,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
             {
                 "extensions" => new ExtensionManagerPage(this),
                 "extension-catalog" => new ExtensionCatalogPage(_session, this),
-                "repository" => new RepositoryPage(_session, this),
                 "settings" => new SettingsPage(_session, this),
                 "about" => new AboutPage(_session, this),
                 _ => new LaunchLibraryPage(_session, this),

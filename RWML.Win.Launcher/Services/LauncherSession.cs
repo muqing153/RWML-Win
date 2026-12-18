@@ -76,11 +76,52 @@ public sealed class LauncherSession : IDisposable
 
     internal static RepositoryClient OpenInstallRepository(Uri index, string? gameDirectory, string tempRoot)
     {
+        if (gameDirectory is not null && !GameInstaller.HasRwmlEngine(gameDirectory))
+            throw new InvalidOperationException(Strings.RwmlEngineRequiredForExtensions);
+
         var data = gameDirectory is null ? LauncherSettings.DataRoot : Path.Combine(gameDirectory, "data");
-        var extensions = gameDirectory is null ? LauncherSettings.GlobalExtensionDirectory : Path.Combine(gameDirectory, "extensions");
+        var extensions = gameDirectory is null ? LauncherSettings.GlobalExtensionDirectory : GameExtensionScope.LocalDirectory(gameDirectory);
         return new RepositoryClient(index, CreateLibrary(extensions, data),
             temporaryDirectory: Path.Combine(tempRoot, "repository-tmp"),
             catalogCacheDirectory: Path.Combine(tempRoot, "repository-cache"));
+    }
+
+    internal IReadOnlyList<ExtensionInstallTarget> ReadExtensionInstallTargets()
+    {
+        var targets = new List<ExtensionInstallTarget>();
+        var games = LauncherSettings.Load().Games;
+        AddTarget(null, Strings.InstallToGlobal);
+        foreach (var game in games)
+            AddTarget(game.Directory, game.Name);
+        if (HasGame && !games.Any(game => LauncherSettings.SameDirectory(game.Directory, GameDirectory)))
+            AddTarget(GameDirectory, Path.GetFileName(GameDirectory));
+        return targets;
+
+        void AddTarget(string? directory, string name)
+        {
+            if (directory is not null && !GameInstaller.HasRwmlEngine(directory)) return;
+            try
+            {
+                using var repository = OpenInstallRepository(directory);
+                targets.Add(new ExtensionInstallTarget(directory, name, repository.Library.Entries()));
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                Log("Could not read extensions in " + name + ": " + failure.Message);
+            }
+        }
+    }
+
+    internal async Task<InstallReport?> UpdateExtensionAsync(string id, string? directory, TransferProgress progress)
+    {
+        if (directory is null && !GlobalExtensionInstall.CanWrite())
+        {
+            await GlobalExtensionInstall.RunElevatedAsync(Repository.Location, id, string.Empty);
+            return null;
+        }
+
+        using var repository = OpenInstallRepository(directory);
+        return await repository.InstallAsync(id, progress);
     }
 
     public string DataDirectory { get; }
@@ -115,16 +156,17 @@ public sealed class LauncherSession : IDisposable
 
     public string WrapperVersion { get; }
 
-    public string InstalledVersion => !HasGame ? string.Empty
+    public string InstalledVersion => !HasRwmlEngine ? string.Empty
         : JarVersion.Read(GameJar) is { Length: > 0 } version ? version
-        : GameInstaller.IsRwmlJar(GameJar) ? InstallState.Read(GameDirectory)?.Version ?? string.Empty
-        : string.Empty;
+        : InstallState.Read(GameDirectory)?.Version ?? string.Empty;
 
     public string LogPath { get; }
 
     public bool VersionPrompted { get; set; }
 
     public string GameJar => Path.Combine(GameDirectory, GameLocator.JarName);
+
+    internal bool HasRwmlEngine => HasGame && GameInstaller.HasRwmlEngine(GameDirectory);
 
     public bool HasGameExecutable => HasGame && GameLocator.PreferredExecutable(GameDirectory) is not null;
 
@@ -166,7 +208,7 @@ public sealed class LauncherSession : IDisposable
     /// process it starts. That is how the wrapper distinguishes Steam's Play button from the user
     /// double-clicking the game executable, which should open the launcher window instead.
     /// </summary>
-    private static bool SteamLaunched(IReadOnlyList<string> arguments)
+    internal static bool SteamLaunched(IReadOnlyList<string> arguments)
     {
         if (arguments.Any(argument =>
                 argument.Equals(LaunchService.ShimFlag, StringComparison.OrdinalIgnoreCase)))
@@ -255,3 +297,5 @@ public sealed class LauncherSession : IDisposable
         return null;
     }
 }
+
+internal sealed record ExtensionInstallTarget(string? Directory, string Name, IReadOnlyList<ExtensionEntry> Entries);

@@ -1,4 +1,3 @@
-using Rwml.Win.Launcher.Localization;
 using System.Windows;
 using System.Windows.Controls;
 using Rwml.Win.Launcher.Services;
@@ -11,24 +10,15 @@ namespace Rwml.Win.Launcher.Dialogs;
 /// Lets the user pin one archive per extension ID when several versions are installed. RWML
 /// refuses to start without a resolution, so the launcher must settle this before handing over.
 /// </summary>
-public partial class VersionDialog : FluentWindow
+public partial class VersionDialog : ContentDialog
 {
     private readonly IReadOnlyList<VersionGroup> _groups;
     private readonly Dictionary<string, List<RadioButton>> _buttons = new(StringComparer.Ordinal);
 
-    public VersionDialog(IReadOnlyList<VersionGroup> groups, Window? owner)
+    public VersionDialog(IReadOnlyList<VersionGroup> groups)
     {
         InitializeComponent();
-        Language = System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
         _groups = groups;
-
-        if (owner is not null)
-        {
-            Owner = owner;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            if (owner is FluentWindow fluentOwner)
-                WindowBackdropType = fluentOwner.WindowBackdropType;
-        }
 
         Build();
     }
@@ -86,13 +76,15 @@ public partial class VersionDialog : FluentWindow
 
     private void UpdateAccept()
     {
-        AcceptButton.IsEnabled = _groups.Count > 0
+        IsPrimaryButtonEnabled = _groups.Count > 0
             && _groups.All(group => _buttons.TryGetValue(group.Id, out var radios)
                 && radios.Any(radio => radio.IsChecked == true));
     }
 
-    private void AcceptClick(object sender, RoutedEventArgs e)
+    internal async Task<bool> ShowForWindowAsync(Window owner)
     {
+        if (await FluentDialogs.ShowAsync(owner, this) != ContentDialogResult.Primary) return false;
+
         var selected = new List<string>();
         foreach (var group in _groups)
         {
@@ -109,8 +101,6 @@ public partial class VersionDialog : FluentWindow
         }
 
         SelectedArchives = selected;
-        DialogResult = true;
+        return true;
     }
-
-    private void CancelClick(object sender, RoutedEventArgs e) => DialogResult = false;
 }

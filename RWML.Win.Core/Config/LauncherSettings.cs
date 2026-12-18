@@ -28,19 +28,11 @@ public sealed class LauncherSettings
     public string? GlobalJavaHome { get; set; }
 
     public static string DataRoot => Path.GetDirectoryName(FilePath)!;
-    public static string GlobalExtensionDirectory
-    {
-        get
-        {
-            var installed = Microsoft.Win32.Registry.GetValue(
-                @"HKEY_LOCAL_MACHINE\Software\RWPP Team\RWML Launcher", "InstallFolder", null) as string;
-            var local = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
-            var root = !string.IsNullOrWhiteSpace(installed) ? installed
-                : Path.GetFileName(local).Equals("RWML Win", StringComparison.OrdinalIgnoreCase) ? local
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RWML Win");
-            return Path.Combine(root, "extensions");
-        }
-    }
+    public const string GlobalExtensionDirectoryKey = "Rwml.Win.GlobalExtensionDirectory";
+
+    public static string GlobalExtensionDirectory =>
+        AppContext.GetData(GlobalExtensionDirectoryKey) as string
+        ?? Path.Combine(AppContext.BaseDirectory, "extensions");
 
     public static bool SameDirectory(string? first, string? second) =>
         first is not null && second is not null && string.Equals(

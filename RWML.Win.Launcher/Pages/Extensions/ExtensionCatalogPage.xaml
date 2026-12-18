@@ -9,10 +9,13 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel>
-            <TextBlock Text="{x:Static loc:Strings.ExtensionCatalog}"
-               Style="{StaticResource PageTitle}" />
-        </StackPanel>
+        <DockPanel LastChildFill="True">
+            <ui:Button DockPanel.Dock="Right" Content="{x:Static loc:Strings.ExtensionRepository}"
+                       ToolTip="https://rwpp-team.top/" Click="HomepageClick"
+                       Padding="{StaticResource ControlPadding}" Margin="12,0,0,0"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{x:Static loc:Strings.ExtensionCatalog}" Style="{StaticResource PageTitle}" />
+        </DockPanel>
 
         <Grid Grid.Row="1" Margin="0,16,0,0">
             <Grid.RowDefinitions>
@@ -28,7 +31,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <ui:TextBox x:Name="BrowseSearch" MinWidth="0" MaxWidth="360" HorizontalAlignment="Left"
+                <ui:TextBox x:Name="BrowseSearch" MinWidth="0" HorizontalAlignment="Stretch"
                             PlaceholderText="{x:Static loc:Strings.ExtensionsBrowseSearch}"
                             AutomationProperties.Name="{x:Static loc:Strings.ExtensionsBrowseSearch}"
                             ClearButtonEnabled="True" TextChanged="BrowseSearchChanged">
@@ -37,11 +40,11 @@
                     </ui:TextBox.Icon>
                 </ui:TextBox>
                 <ui:Button x:Name="BrowseRefreshButton"
-                           Content="{x:Static loc:Strings.ExtensionsBrowseRefresh}" Grid.Column="1"
+                           Content="{x:Static loc:Strings.ExtensionsCheckUpdates}" Grid.Column="1"
                            Margin="10,0,0,0"
                            Padding="{StaticResource ControlPadding}" Click="BrowseRefreshClick" />
                 <ui:Button x:Name="UpdateAllButton" Content="{x:Static loc:Strings.ExtensionsUpdateAll}"
-                           Grid.Column="2" Margin="8,0,0,0"
+                           Grid.Column="2" Margin="8,0,0,0" Appearance="Primary"
                            Padding="{StaticResource ControlPadding}" Click="UpdateAllClick" />
             </Grid>
 
@@ -74,7 +77,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,16,0">
-                                        <StackPanel Orientation="Horizontal">
+                                        <WrapPanel>
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource BodyStrong}"
                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                             <TextBlock Text="{Binding Version}" Style="{StaticResource CaptionText}"
@@ -86,7 +89,7 @@
                                                 <TextBlock Text="{x:Static loc:Strings.ExtensionsPreview}"
                                                            Style="{StaticResource PillText}" />
                                             </Border>
-                                        </StackPanel>
+                                        </WrapPanel>
                                         <TextBlock Text="{Binding Id}" Style="{StaticResource CaptionText}"
                                                    Margin="0,2,0,0"
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
@@ -113,11 +116,7 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal"
                                                 VerticalAlignment="Top">
-                                        <ui:Button Content="{Binding HomepageText}"
-                                                   Visibility="{Binding HomepageVisibility}"
-                                                   Tag="{Binding}" Click="HomepageClick"
-                                                   Padding="{StaticResource ControlPadding}" Margin="0,0,8,0" />
-                                        <ui:Button Content="{x:Static loc:Strings.ExtensionsInstall}"
+                                        <ui:Button Content="{Binding ActionText}"
                                                    IsEnabled="{Binding CanInstall}"
                                                    Tag="{Binding}" Click="InstallClick"
                                                    Padding="{StaticResource ControlPadding}"

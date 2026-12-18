@@ -71,12 +71,6 @@
                         <ui:FontIcon Glyph="&#xE719;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem x:Name="RepositoryNav" Content="{x:Static loc:Strings.Repository}"
-                                       TargetPageTag="repository" TargetPageType="{x:Type extensionPages:RepositoryPage}">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:FontIcon Glyph="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="SettingsNav" Content="{x:Static loc:Strings.Settings}"
                                        TargetPageTag="settings" TargetPageType="{x:Type generalPages:SettingsPage}">
                     <ui:NavigationViewItem.Icon>
@@ -96,5 +90,7 @@
                 </StackPanel>
             </ui:NavigationView.PaneFooter>
         </ui:NavigationView>
+
+        <ui:ContentDialogHost Grid.RowSpan="2" Panel.ZIndex="10" />
     </Grid>
 </ui:FluentWindow>

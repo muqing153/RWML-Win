@@ -309,14 +309,14 @@
   <data name="GameReady" xml:space="preserve">
     <value>游戏已就绪</value>
   </data>
-  <data name="Restart" xml:space="preserve">
-    <value>重新启动</value>
+  <data name="CloseGame" xml:space="preserve">
+    <value>关闭游戏</value>
   </data>
-  <data name="RestartGame" xml:space="preserve">
-    <value>重新启动游戏？</value>
+  <data name="ForceCloseGame" xml:space="preserve">
+    <value>强制关闭</value>
   </data>
-  <data name="RestartGameConfirmation" xml:space="preserve">
-    <value>当前游戏将关闭并重新启动，未保存的进度可能会丢失。</value>
+  <data name="ForceCloseGameConfirmation" xml:space="preserve">
+    <value>确认后将立即强制关闭游戏，未保存的进度和数据可能丢失。请先在游戏中保存。</value>
   </data>
   <data name="GameRunning" xml:space="preserve">
     <value>游戏运行中</value>
@@ -400,7 +400,7 @@ Java：{3}</value>
     <value>已由启动器接管</value>
   </data>
   <data name="LauncherIsNotTheGameEntry" xml:space="preserve">
-    <value>启动器未接管游戏入口</value>
+    <value>Steam 启动未启用</value>
   </data>
   <data name="LauncherJvmInitialHeap" xml:space="preserve">
     <value>初始堆内存（-Xms，MiB）</value>
@@ -517,7 +517,7 @@ Java：{3}</value>
     <value>准备开始</value>
   </data>
   <data name="Repository" xml:space="preserve">
-    <value>扩展仓库</value>
+    <value>拓展仓库</value>
   </data>
   <data name="RetryCopy" xml:space="preserve">
     <value>重试复制</value>
@@ -550,7 +550,70 @@ Java：{3}</value>
     <value>正在初始化游戏引擎</value>
   </data>
   <data name="SteamEntryInstalled" xml:space="preserve">
-    <value>Steam 入口已接管</value>
+    <value>Steam 启动已启用</value>
+  </data>
+  <data name="SteamEntryTakeover" xml:space="preserve">
+    <value>接管 Steam 游戏入口</value>
+  </data>
+  <data name="SteamEntryChangeFailed" xml:space="preserve">
+    <value>无法更改 Steam 游戏入口。</value>
+  </data>
+  <data name="SteamLaunchOptionsUnknown" xml:space="preserve">
+    <value>无法检测 Steam 启动选项</value>
+  </data>
+  <data name="SteamLaunchOptionsMismatch" xml:space="preserve">
+    <value>Steam 启动选项与当前启动器不匹配</value>
+  </data>
+  <data name="SteamLaunchOptionsReadFailed" xml:space="preserve">
+    <value>无法读取 Steam 账号的启动选项。请检查账号后再试。</value>
+  </data>
+  <data name="SteamAccountNotFound" xml:space="preserve">
+    <value>无法确定要修改的 Steam 账号。请在 Steam 客户端登录目标账号后重试。</value>
+  </data>
+  <data name="SteamLaunchOptionsInvalidFile" xml:space="preserve">
+    <value>无法解析 Steam 账号的配置文件。请在 Steam 客户端中调整启动选项。</value>
+  </data>
+  <data name="SteamLaunchOptionsNotDetected" xml:space="preserve">
+    <value>尚未检测到匹配的 RWML 命令。请检查 Steam 中的启动选项，再重试。</value>
+  </data>
+  <data name="SteamLaunchOptionsStillPresent" xml:space="preserve">
+    <value>仍检测到 RWML 命令。请在 Steam 中移除该命令，再重试。</value>
+  </data>
+  <data name="SteamAutoWorking" xml:space="preserve">
+    <value>正在更新 Steam 启动选项…</value>
+  </data>
+  <data name="SteamAutoGameRunning" xml:space="preserve">
+    <value>请先保存进度并关闭正在运行的 Steam 游戏，再试一次。</value>
+  </data>
+  <data name="SteamAutoExitFailed" xml:space="preserve">
+    <value>Steam 尚未退出，无法更新启动选项。</value>
+  </data>
+  <data name="SteamLaunchOptionsConflict" xml:space="preserve">
+    <value>现有启动选项包含自定义启动命令。请在 Steam 中手动处理该命令。</value>
+  </data>
+  <data name="RwmlEngineRequiredForExtensions" xml:space="preserve">
+    <value>此游戏需要安装 RWML 引擎才能使用拓展。</value>
+  </data>
+  <data name="SteamLaunchOptionsStandalone" xml:space="preserve">
+    <value>请从独立的 RWML.Launcher.exe 打开启动器，再配置 Steam 启动选项。</value>
+  </data>
+  <data name="SteamStartFailed" xml:space="preserve">
+    <value>无法启动 Steam 客户端。</value>
+  </data>
+  <data name="SteamStartRequested" xml:space="preserve">
+    <value>已向 Steam 发送启动请求。</value>
+  </data>
+  <data name="GameEntryRestoreTitle" xml:space="preserve">
+    <value>还原原版游戏入口？</value>
+  </data>
+  <data name="GameEntryRestoreConfirmation" xml:space="preserve">
+    <value>检测到以下游戏可执行文件已被 RWML 启动器替换。请从备份还原原版 EXE 后继续。&#xA;&#xA;{0}&#xA;&#xA;游戏目录&#xA;{1}</value>
+  </data>
+  <data name="GameEntryRestoreContinue" xml:space="preserve">
+    <value>还原并继续</value>
+  </data>
+  <data name="GameEntryRestoreFailed" xml:space="preserve">
+    <value>请先还原原版游戏可执行文件，再继续。</value>
   </data>
   <data name="SteamStartedThisLauncherAsThe" xml:space="preserve">
     <value>Steam 已将启动器作为游戏入口运行。请从开始菜单打开 RWML Launcher，再更换游戏目录。</value>
@@ -571,7 +634,7 @@ Java：{3}</value>
     <value>目录地址必须是完整的 HTTPS 地址。</value>
   </data>
   <data name="TheCatalogMustBeServedOver" xml:space="preserve">
-    <value>目录必须通过 HTTPS 提供。只有 SHA-256 摘要匹配时才会安装扩展档案。</value>
+    <value>输入以 https:// 开头的仓库地址，用于浏览和下载拓展。</value>
   </data>
   <data name="TheCatalogRequestTimedOutCheck" xml:space="preserve">
     <value>目录请求超时，请检查地址后重试。</value>
@@ -655,7 +718,7 @@ Java：{3}</value>
     <value>添加一个 Rusted Warfare 安装目录即可开始。</value>
   </data>
   <data name="ChangeGameJar" xml:space="preserve">
-    <value>安装或更换 game-lib.jar</value>
+    <value>安装/更新RWML引擎</value>
   </data>
   <data name="UseGlobalJava" xml:space="preserve">
     <value>使用全局 Java</value>
@@ -682,13 +745,34 @@ Java：{3}</value>
     <value>这个游戏目录已经添加。</value>
   </data>
   <data name="InstallLatestGameJar" xml:space="preserve">
-    <value>安装最新的 RWML game-lib.jar</value>
+    <value>安装最新 RWML 引擎</value>
   </data>
   <data name="ChooseLocalGameJar" xml:space="preserve">
     <value>选择本地 game-lib.jar</value>
   </data>
   <data name="GameJarWorking" xml:space="preserve">
-    <value>正在安装 game-lib.jar…</value>
+    <value>正在处理 RWML 引擎…</value>
+  </data>
+  <data name="RwmlEngine" xml:space="preserve">
+    <value>RWML 引擎</value>
+  </data>
+  <data name="RwmlEngineInstalledVersion" xml:space="preserve">
+    <value>已安装 · {0}</value>
+  </data>
+  <data name="RemoveRwmlEngine" xml:space="preserve">
+    <value>移除 RWML 引擎</value>
+  </data>
+  <data name="RemoveRwmlEngineConfirm" xml:space="preserve">
+    <value>将从备份还原原版游戏引擎。此游戏的拓展功能会停用，直到重新安装 RWML 引擎。</value>
+  </data>
+  <data name="RwmlEngineRemoved" xml:space="preserve">
+    <value>已移除 RWML 引擎并还原原版游戏引擎。</value>
+  </data>
+  <data name="RwmlEngineBackupMissing" xml:space="preserve">
+    <value>缺少原版引擎备份 game-lib.jar.original。</value>
+  </data>
+  <data name="RwmlWinInstallationPath" xml:space="preserve">
+    <value>RWML-Win 安装路径</value>
   </data>
   <data name="GameJarInstalled" xml:space="preserve">
     <value>已安装 RWML {0}。</value>
@@ -740,5 +824,122 @@ Java：{3}</value>
   </data>
   <data name="GlobalJavaSettingsApplied" xml:space="preserve">
     <value>全局 Java 配置已应用。</value>
+  </data>
+  <data name="GameVersionLabel" xml:space="preserve">
+    <value>游戏版本 {0}</value>
+  </data>
+  <data name="GameVersionUnknown" xml:space="preserve">
+    <value>游戏版本未知</value>
+  </data>
+  <data name="GameExtensionsAndEngine" xml:space="preserve">
+    <value>拓展和引擎</value>
+  </data>
+  <data name="RenameGame" xml:space="preserve">
+    <value>重命名游戏</value>
+  </data>
+  <data name="DefaultAddedGameName" xml:space="preserve">
+    <value>铁锈战争</value>
+  </data>
+  <data name="DetectAndAddGame" xml:space="preserve">
+    <value>自动检测添加游戏</value>
+  </data>
+  <data name="DownloadAndAddGame" xml:space="preserve">
+    <value>下载游戏添加</value>
+  </data>
+  <data name="DetectGamesEmptyHint" xml:space="preserve">
+    <value>还没有添加游戏。点击「自动检测添加游戏」查找这台电脑上的安装。</value>
+  </data>
+  <data name="DetectGamesScanning" xml:space="preserve">
+    <value>正在查找铁锈战争安装目录…</value>
+  </data>
+  <data name="DetectGamesNoResults" xml:space="preserve">
+    <value>未找到可添加的游戏。可以点击「添加游戏」手动选择安装目录。</value>
+  </data>
+  <data name="DetectGamesChoose" xml:space="preserve">
+    <value>选择要添加的安装，确认后可以逐个设置游戏名称。</value>
+  </data>
+  <data name="DetectedGameLocal" xml:space="preserve">
+    <value>本地安装</value>
+  </data>
+  <data name="DownloadGameSteamHint" xml:space="preserve">
+    <value>前往 Steam 获取并安装铁锈战争。安装完成后，返回此处点击「自动检测添加游戏」。</value>
+  </data>
+  <data name="OpenSteamStore" xml:space="preserve">
+    <value>打开 Steam 商店</value>
+  </data>
+  <data name="ExtensionsCheckUpdates" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="LauncherUpdateTitle" xml:space="preserve">
+    <value>启动器更新</value>
+  </data>
+  <data name="LauncherCurrentVersion" xml:space="preserve">
+    <value>当前版本 {0}</value>
+  </data>
+  <data name="CheckLauncherUpdate" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="UpdateReleasePage" xml:space="preserve">
+    <value>发行说明</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>正在检查启动器更新…</value>
+  </data>
+  <data name="UpdateUpToDate" xml:space="preserve">
+    <value>当前启动器已是最新版本。</value>
+  </data>
+  <data name="UpdateAvailable" xml:space="preserve">
+    <value>发现启动器新版 {0}。下载完成后将关闭启动器并在后台安装。</value>
+  </data>
+  <data name="UpdatePackageUnavailable" xml:space="preserve">
+    <value>发现启动器新版 {0}。此版本没有可用于静默升级的安装包，请查看发行说明。</value>
+  </data>
+  <data name="UpdateVerifying" xml:space="preserve">
+    <value>下载完成，正在验证安装包…</value>
+  </data>
+  <data name="UpdateDownloading" xml:space="preserve">
+    <value>正在下载启动器更新 · {0:P0}</value>
+  </data>
+  <data name="UpdateWaitForGame" xml:space="preserve">
+    <value>下载和校验已完成。请退出游戏后点击「安装并重启」。</value>
+  </data>
+  <data name="UpdateCancelled" xml:space="preserve">
+    <value>已取消下载。</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>启动器更新遇到问题。{0}</value>
+  </data>
+  <data name="UpdateInstallAndRestart" xml:space="preserve">
+    <value>安装并重启</value>
+  </data>
+  <data name="UpdateDownloadAndInstall" xml:space="preserve">
+    <value>下载并安装</value>
+  </data>
+  <data name="UpdateInvalidVersion" xml:space="preserve">
+    <value>无法识别启动器的版本号。</value>
+  </data>
+  <data name="UpdateInvalidPackage" xml:space="preserve">
+    <value>安装包的大小、校验值或数字签名未通过验证。</value>
+  </data>
+  <data name="UpdateInstallFailed" xml:space="preserve">
+    <value>启动器更新未完成。</value>
+  </data>
+  <data name="UpdateRebootRequired" xml:space="preserve">
+    <value>安装程序要求重启 Windows 以完成更新。</value>
+  </data>
+  <data name="SteamConfirmButton" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="SteamConfirmEnable" xml:space="preserve">
+    <value>确认后，启动器会将 RWML 命令加入当前 Steam 账号的游戏启动选项。Steam 正在运行时会先退出，配置完成后重新打开。</value>
+  </data>
+  <data name="SteamConfirmDisable" xml:space="preserve">
+    <value>确认后，启动器会移除当前 Steam 账号的游戏启动选项中的 RWML 命令。Steam 正在运行时会先退出，移除完成后重新打开。</value>
+  </data>
+  <data name="SteamConfirmRestoreEntry" xml:space="preserve">
+    <value>检测到旧版接管替换了游戏入口。执行时会先从备份还原原版入口。</value>
+  </data>
+  <data name="SteamMonitorUnavailable" xml:space="preserve">
+    <value>无法连接 Steam 启动进程。请确认 Steam 已启动游戏后重试。</value>
   </data>
 </root>

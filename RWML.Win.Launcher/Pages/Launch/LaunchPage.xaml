@@ -7,46 +7,78 @@
         <ui:CardExpander x:Name="GameExpander" HorizontalContentAlignment="Stretch"
                          Padding="16,12" Expanded="GameExpanded">
             <ui:CardExpander.Header>
-                <Grid MinHeight="40" Margin="0,0,160,0">
+                <Grid MinHeight="40">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock x:Name="GameTitle" Style="{StaticResource BodyStrong}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="DefaultLabel" Text="{x:Static loc:Strings.DefaultGame}"
+                                   TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="DefaultLabel" Grid.Column="1" Margin="8,0,0,0"
+                                       VerticalAlignment="Center" Text="{x:Static loc:Strings.DefaultGame}"
                                        Style="{StaticResource Muted}" />
-                        </StackPanel>
+                        </Grid>
 
-                        <StackPanel>
-
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock x:Name="HeaderGamePath" Style="{StaticResource Muted}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                            <TextBlock x:Name="HeaderGameVersion" Style="{StaticResource Muted}" />
                         </StackPanel>
                         <WrapPanel x:Name="BadgePanel" Margin="0,8,0,0" />
-                        <TextBlock x:Name="StartHint" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-                                    <Style.Triggers>
-                                        <Trigger Property="Text" Value="">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                        <StackPanel x:Name="LoadingPanel" Visibility="Collapsed" Margin="0,8,0,0">
-                            <DockPanel Margin="0,0,0,12">
-                                <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <TextBlock x:Name="StageTitle" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            </DockPanel>
-                            <ProgressBar x:Name="ProgressBar" Height="4" Maximum="100" />
-                            <TextBlock x:Name="ProgressText" Style="{StaticResource Muted}"
-                                       Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button Content="{x:Static loc:Strings.OpenGameFolder}" Click="OpenGameFolderClick"
+                                       HorizontalAlignment="Left" Margin="0,8,0,0" Padding="{StaticResource ControlPadding}" />
+
+                            <ui:Button Content="{x:Static loc:Strings.OpenDataFolder}" Click="OpenDataFolderClick"
+                               HorizontalAlignment="Left" Margin="6,8,0,0" Padding="{StaticResource ControlPadding}" />
+
+                            <ui:Button x:Name="OpenLogButton" Content="{x:Static loc:Strings.OpenLog}"
+                                           Padding="{StaticResource ControlPadding}" Margin="6,8,0,0"  Click="OpenLogClick" />
                         </StackPanel>
+
+                    </StackPanel>
+                    <ui:Button x:Name="StartButton" Grid.Column="1" Content="{x:Static loc:Strings.LauncherStart}"
+                               Appearance="Primary" Height="40" MinWidth="148" Padding="16,0"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,8,0"
+                               Click="StartClick" />
+                    <TextBlock x:Name="StartHint" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel x:Name="LoadingPanel" Grid.Row="2" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,8,0,0">
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock x:Name="StageTitle" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </DockPanel>
+                        <ProgressBar x:Name="ProgressBar" Height="4" Maximum="100" />
+                        <TextBlock x:Name="ProgressText" Style="{StaticResource Muted}"
+                               Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Grid>
             </ui:CardExpander.Header>
             <StackPanel>
-                <Expander x:Name="LogExpander" Visibility="{Binding Visibility, ElementName=LoadingPanel}"
+                <Expander x:Name="LogExpander" Visibility="Collapsed"
                           Header="{x:Static loc:Strings.LaunchLog}" Margin="0,12,0,0"
                           HorizontalContentAlignment="Stretch">
                     <StackPanel>
@@ -82,30 +114,50 @@
                     </Grid>
                 </Border>
 
+                <Border x:Name="SteamEntryCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:ToggleSwitch x:Name="SteamEntrySwitch" DockPanel.Dock="Right" Margin="16,0,0,0"
+                                             AutomationProperties.Name="{x:Static loc:Strings.SteamEntryTakeover}"
+                                             Click="SteamEntryClick" />
+                            <TextBlock Text="{x:Static loc:Strings.SteamEntryTakeover}" Style="{StaticResource SectionTitle}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <ui:InfoBar x:Name="SteamEntryInfo" Margin="0,8,0,0" IsOpen="False" />
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                     <StackPanel>
-                        <TextBlock x:Name="PathsTitle" Text="{x:Static loc:Strings.Installation}"
-                                   Style="{StaticResource SectionTitle}" />
-                        <WrapPanel Margin="0,8,0,0">
-                            <ComboBox x:Name="ExtensionSourceBox" SelectionChanged="ExtensionSourceChanged"
-                                      AutomationProperties.Name="{x:Static loc:Strings.ExtensionSource}">
-                                <ComboBoxItem Content="{x:Static loc:Strings.LocalExtensions}" />
-                                <ComboBoxItem Content="{x:Static loc:Strings.GlobalExtensions}" />
-                            </ComboBox>
-                            <ui:Button x:Name="DefaultButton" Margin="8,0,0,0"
-                                       Content="{x:Static loc:Strings.SetDefaultGame}" Click="SetDefaultClick" />
-                            <ui:Button x:Name="RemoveGameButton" Margin="8,0,0,0"
-                                       Content="{x:Static loc:Strings.RemoveGame}" Click="RemoveGameClick" />
-                        </WrapPanel>
-                        <TextBlock x:Name="GamePathText" Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                        <TextBlock x:Name="JavaPathText" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+                        <TextBlock Text="{x:Static loc:Strings.RwmlEngine}" Style="{StaticResource SectionTitle}" />
+                        <TextBlock x:Name="EngineStatus" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <WrapPanel Margin="0,12,0,0">
-                            <ui:Button Content="{x:Static loc:Strings.ChangeGameJar}" Click="ChangeGameJarClick" />
+                            <ui:Button x:Name="InstallEngineButton" Content="{x:Static loc:Strings.ChangeGameJar}"
+                                       Appearance="Primary" Click="ChangeGameJarClick"
+                                       Padding="{StaticResource ControlPadding}" Margin="0,0,8,8" />
+                            <ui:Button x:Name="RemoveEngineButton" Content="{x:Static loc:Strings.RemoveRwmlEngine}"
+                                       Click="RemoveEngineClick" ToolTipService.ShowOnDisabled="True"
+                                       Padding="{StaticResource ControlPadding}" Margin="0,0,0,8" />
                         </WrapPanel>
-                        <TextBlock x:Name="JarStatus" Style="{StaticResource Muted}" Margin="0,8,0,0" />
-                        <TextBlock Text="{x:Static loc:Strings.JavaRuntime}" Style="{StaticResource SectionTitle}"
-                                   Margin="0,12,0,6" />
-                        <CheckBox x:Name="UseGlobalJava" Content="{x:Static loc:Strings.UseGlobalJava}"
+                        <ui:InfoBar x:Name="EngineInfo" Margin="0,8,0,0" IsOpen="False" IsClosable="True" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static loc:Strings.ExtensionSource}" Style="{StaticResource SectionTitle}" />
+                        <ComboBox x:Name="ExtensionSourceBox" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                  SelectionChanged="ExtensionSourceChanged"
+                                  AutomationProperties.Name="{x:Static loc:Strings.ExtensionSource}">
+                            <ComboBoxItem Content="{x:Static loc:Strings.LocalExtensions}" />
+                            <ComboBoxItem Content="{x:Static loc:Strings.GlobalExtensions}" />
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static loc:Strings.JavaRuntime}" Style="{StaticResource SectionTitle}" />
+                        <CheckBox x:Name="UseGlobalJava" Margin="0,8,0,0" Content="{x:Static loc:Strings.UseGlobalJava}"
                                   Click="UseGlobalJavaClick" />
                         <DockPanel Margin="0,8,0,0">
                             <ui:Button x:Name="BrowseGameJavaButton" DockPanel.Dock="Right" Margin="8,0,0,0"
@@ -115,12 +167,7 @@
                                         PlaceholderText="{x:Static loc:Strings.Java25Missing}"
                                         LostKeyboardFocus="GameJavaPathLostFocus" />
                         </DockPanel>
-                        <TextBlock x:Name="GameJavaError" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                   TextWrapping="Wrap" Margin="0,4,0,0" />
-                        <WrapPanel Margin="0,12,0,0">
-                            <ui:Button x:Name="OpenLogButton" Content="{x:Static loc:Strings.OpenLog}"
-                                       Padding="{StaticResource ControlPadding}" Margin="0,0,0,4" Click="OpenLogClick" />
-                        </WrapPanel>
+                        <ui:InfoBar x:Name="GameJavaInfo" Margin="0,8,0,0" IsOpen="False" IsClosable="True" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
@@ -172,9 +219,5 @@
 
             </StackPanel>
         </ui:CardExpander>
-        <ui:Button x:Name="StartButton" Content="{x:Static loc:Strings.LauncherStart}"
-                   Appearance="Primary" Height="40" MinWidth="148" Padding="16,0"
-                   HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,12,52,0"
-                   Click="StartClick" />
     </Grid>
 </UserControl>

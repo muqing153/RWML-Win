@@ -3,22 +3,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:Rwml.Win.Launcher.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <Grid Margin="{StaticResource PageInsets}">
-        <ui:Button x:Name="EmptyAddButton" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Width="68" Height="68" Padding="0" CornerRadius="16" Appearance="Primary"
-                   ToolTip="{x:Static loc:Strings.AddGame}" AutomationProperties.Name="{x:Static loc:Strings.AddGame}"
-                   Click="AddGameClick">
-            <ui:SymbolIcon Symbol="Add24" FontSize="24" />
-        </ui:Button>
-        <ScrollViewer x:Name="GameListScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-            <StackPanel Style="{StaticResource ScrollablePageContent}">
-                <ui:Button HorizontalAlignment="Right" Margin="0,0,0,12" Width="36" Height="36" Padding="0" CornerRadius="8"
-                           Appearance="Primary" ToolTip="{x:Static loc:Strings.AddGame}"
-                           AutomationProperties.Name="{x:Static loc:Strings.AddGame}" Click="AddGameClick">
-                    <ui:SymbolIcon Symbol="Add24" FontSize="16" />
-                </ui:Button>
-                <StackPanel x:Name="GameCards" />
-            </StackPanel>
+    <Grid Margin="{StaticResource PageInsets}" MaxWidth="980">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <WrapPanel HorizontalAlignment="Right" Margin="0,0,0,16">
+            <ui:Button Content="{x:Static loc:Strings.AddGame}" Click="AddGameClick"
+                       Margin="0,0,8,4" Padding="{StaticResource ControlPadding}">
+                <ui:Button.Icon><ui:SymbolIcon Symbol="Add24" /></ui:Button.Icon>
+            </ui:Button>
+            <ui:Button Content="{x:Static loc:Strings.DetectAndAddGame}" Click="DetectGamesClick"
+                       Appearance="Primary" Margin="0,0,8,4" Padding="{StaticResource ControlPadding}">
+                <ui:Button.Icon><ui:SymbolIcon Symbol="Search24" /></ui:Button.Icon>
+            </ui:Button>
+            <ui:Button Content="{x:Static loc:Strings.DownloadAndAddGame}" Click="DownloadGameClick"
+                       Margin="0,0,0,4" Padding="{StaticResource ControlPadding}">
+                <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowDownload24" /></ui:Button.Icon>
+            </ui:Button>
+        </WrapPanel>
+
+        <ScrollViewer x:Name="GameListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <StackPanel x:Name="GameCards" Style="{StaticResource ScrollablePageContent}" />
         </ScrollViewer>
+        <TextBlock x:Name="EmptyGamesMessage" Grid.Row="1" Text="{x:Static loc:Strings.DetectGamesEmptyHint}"
+                   Style="{StaticResource BodySecondary}" TextAlignment="Center" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" />
     </Grid>
 </UserControl>

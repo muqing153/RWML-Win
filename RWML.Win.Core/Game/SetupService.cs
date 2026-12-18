@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
+using System.Reflection.PortableExecutable;
+using Rwml.Win.Core.Launch;
 
 namespace Rwml.Win.Core.Game;
 
@@ -87,8 +89,74 @@ public static class SetupService
     public static bool HasEntry(string gameDirectory)
     {
         var executable32 = Path.Combine(gameDirectory, GameLocator.Executable);
-        return IsWrapper(Path.Combine(gameDirectory, GameLocator.MaximumExecutable))
-               && (!File.Exists(executable32) || IsWrapper(executable32));
+        var executable64 = Path.Combine(gameDirectory, GameLocator.MaximumExecutable);
+        var wrapped32 = IsWrapper(executable32);
+        var wrapped64 = IsWrapper(executable64);
+        return (wrapped32 || wrapped64)
+            && (wrapped32 || !File.Exists(executable32))
+            && (wrapped64 || !File.Exists(executable64));
+    }
+
+    public static IReadOnlyList<string> ReplacedEntries(string gameDirectory) =>
+        new[] { GameLocator.Executable, GameLocator.MaximumExecutable }
+            .Select(name => Path.Combine(gameDirectory, name))
+            .Where(IsWrapper)
+            .ToArray();
+
+    /// <summary>Restores replaced executables using their original backups.</summary>
+    public static void RestoreOriginalEntries(string gameDirectory, Action<string>? log = null)
+    {
+        var directory = Path.GetFullPath(gameDirectory);
+        if (!GameLocator.IsGameDirectory(directory))
+            throw new InvalidOperationException("The selected directory is not a Rusted Warfare installation.");
+
+        using var gameLock = GameInstance.Reserve();
+        GameInstance.CheckExisting(log);
+
+        var targets = ReplacedEntries(directory);
+        foreach (var target in targets)
+        {
+            var backup = target + ".rwml-original";
+            if (!IsOriginalEntryBackup(backup))
+                throw new IOException("The original game executable backup is missing or invalid: " + backup);
+        }
+
+        var written = new List<EntryTarget>();
+        try
+        {
+            foreach (var target in targets)
+            {
+                ReplaceEntryWithSnapshot(target + ".rwml-original", target, written, log);
+                log?.Invoke("Restored " + Path.GetFileName(target) + ".");
+            }
+
+            if (ReplacedEntries(directory).Count > 0)
+                throw new IOException("A game executable is still replaced in " + directory);
+
+            DiscardEntrySnapshots(written);
+        }
+        catch
+        {
+            RollbackEntry(written, log);
+            throw;
+        }
+    }
+
+    private static bool IsOriginalEntryBackup(string path)
+    {
+        if (!File.Exists(path) || IsWrapper(path)) return false;
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new PEReader(stream);
+            var headers = reader.PEHeaders;
+            return headers.PEHeader is not null && headers.IsExe;
+        }
+        catch (BadImageFormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Installs the wrapper entry point and then the engine jar.</summary>
@@ -260,6 +328,8 @@ public static class SetupService
         {
             var info = FileVersionInfo.GetVersionInfo(executable);
             return string.Equals(info.ProductName, "RWML for Windows", StringComparison.OrdinalIgnoreCase)
+                || (string.Equals(info.ProductName, "RWML-Win", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(info.FileDescription, "RWML.Launcher", StringComparison.OrdinalIgnoreCase))
                 || string.Equals(info.FileDescription, "RWML for Windows", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception)
@@ -345,6 +415,10 @@ public static class SetupService
     /// launcher never appears.
     /// </summary>
     private static void InstallEntry(Assembly assembly, string directory, List<EntryTarget> written,
+        Action<string>? log) =>
+        InstallEntry(ExtractPayloadExecutable(assembly), directory, written, log);
+
+    private static void InstallEntry(byte[] bytes, string directory, List<EntryTarget> written,
         Action<string>? log)
     {
         var targets = new List<string>();
@@ -363,18 +437,16 @@ public static class SetupService
                 "The game executable was not found: " + Path.Combine(directory, GameLocator.Executable));
         }
 
-        var bytes = ExtractPayloadExecutable(assembly);
-
         foreach (var executable in targets)
         {
             var backup = executable + ".rwml-original";
+            var suffix = Guid.NewGuid().ToString("N");
             if (!IsWrapper(executable) && !File.Exists(backup))
             {
                 File.Copy(executable, backup, false);
                 log?.Invoke("Backed up " + Path.GetFileName(executable) + ".");
             }
 
-            var suffix = Guid.NewGuid().ToString("N");
             var staged = executable + ".rwml-new-" + suffix;
             try
             {
@@ -385,10 +457,7 @@ public static class SetupService
                         "The embedded Windows launcher is damaged; installation was aborted.");
                 }
 
-                var snapshot = executable + ".rwml-previous-" + suffix;
-                File.Copy(executable, snapshot, false);
-                written.Add(new EntryTarget(executable, snapshot));
-                ReplaceEntryFile(staged, executable, log);
+                ReplaceEntryWithSnapshot(staged, executable, written, log);
             }
             finally
             {
@@ -397,6 +466,15 @@ public static class SetupService
         }
 
         log?.Invoke("Installed the Windows launcher as the game executable.");
+    }
+
+    private static void ReplaceEntryWithSnapshot(string source, string executable, List<EntryTarget> written,
+        Action<string>? log)
+    {
+        var snapshot = executable + ".rwml-previous-" + Guid.NewGuid().ToString("N");
+        File.Copy(executable, snapshot, false);
+        written.Add(new EntryTarget(executable, snapshot));
+        ReplaceEntryFile(source, executable, log);
     }
 
     private static void RollbackEntry(IReadOnlyList<EntryTarget> written, Action<string>? log)

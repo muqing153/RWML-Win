@@ -11,7 +11,9 @@ namespace Rwml.Win.Core.Repository;
 public static class RepositoryConfig
 {
     /// <summary>内置默认目录地址，仅在未配置任何覆盖值时使用。</summary>
-    public const string DefaultIndex = "https://rwpp-team.top/api/v1/index.json";
+    public const string OfficialWebsite = "https://rwpp-team.top/";
+    public const string DefaultIndex = OfficialWebsite + "api/v1/index.json";
+    public const string OfficialSearch = OfficialWebsite + "api/v1/search.json";
     /// <summary>允许通过 AppContext 数据项覆盖目录地址的键名。</summary>
     public const string Property = "rwml.repository.index";
     /// <summary>覆盖目录地址的最高优先级环境变量名。</summary>

@@ -10,6 +10,8 @@ using Rwml.Win.Core.Game;
 using Rwml.Win.Core.Launch;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
+using InfoBar = Wpf.Ui.Controls.InfoBar;
+using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
 
 namespace Rwml.Win.Launcher.Pages.Launch;
 
@@ -20,16 +22,18 @@ public partial class LaunchPage : UserControl
     private readonly ExtensionLoadHistory _history;
     private readonly LaunchLibraryPage _owner;
     private bool _updatingExtensionSource;
-    private bool _installingJar;
+    private bool _changingEngine;
     private readonly System.Windows.Threading.DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _busy;
-    internal bool IsActive => _busy;
-    internal bool CanRemove => !_busy && !_installingJar;
+    private bool _changingSteamEntry;
+    private SteamLaunchOptionsState _steamOptionsState;
+    internal bool IsActive => _busy || _changingSteamEntry || _changingEngine;
+    internal bool CanRemove => !IsActive;
     private string _displayedJavaPath = string.Empty;
     internal bool IsRunning { get; private set; }
-    private LaunchMonitor? _activeLaunch;
+    private ILaunchMonitor? _activeLaunch;
     private bool _cancelled;
-    private bool _restartRequested;
+    private bool _forceCloseRequested;
     private CancellationTokenSource? _preparation;
 
     public LaunchPage(LauncherSession session, MainWindow window, LaunchLibraryPage owner)
@@ -39,6 +43,7 @@ public partial class LaunchPage : UserControl
         _owner = owner;
         _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
         InitializeComponent();
+        GameExpander.ContextMenu = owner.CreateGameMenu(session.GameDirectory);
         _logTimer.Tick += (_, _) =>
         {
             if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
@@ -54,45 +59,27 @@ public partial class LaunchPage : UserControl
         if (!_session.HasGame) return;
 
         var game = LauncherSettings.Load().FindGame(_session.GameDirectory);
-        GameTitle.Text = game?.Name ?? "Rusted Warfare";
+        GameTitle.Text = game?.Name ?? GameLocator.FolderName;
+        HeaderGamePath.Text = _session.GameDirectory;
         _updatingExtensionSource = true;
         ExtensionSourceBox.SelectedIndex = game?.UseGlobalExtensions == true ? 1 : 0;
         _updatingExtensionSource = false;
         DisplayGameJava(game);
         JvmStatus.Text = string.Empty;
-        JarStatus.Text = string.Empty;
         LoadJvm();
     }
 
     internal void Expand() => GameExpander.IsExpanded = true;
 
-    internal void SetDefaultState(bool isDefault)
+    internal void SetGameHeader(string name, bool isDefault)
     {
+        GameTitle.Text = name;
         DefaultLabel.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-        DefaultButton.Visibility = isDefault ? Visibility.Collapsed : Visibility.Visible;
     }
-
-    private void SetDefaultClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var settings = LauncherSettings.Load();
-            settings.GameDirectory = _session.GameDirectory;
-            settings.Save();
-            _owner.ShowGames(_session.GameDirectory);
-        }
-        catch (Exception failure)
-        {
-            ShowError(failure.Message);
-        }
-    }
-
-    private async void RemoveGameClick(object sender, RoutedEventArgs e) =>
-        await _owner.RemoveGameAsync(_session.GameDirectory);
 
     private void ExtensionSourceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingExtensionSource || ExtensionSourceBox.SelectedIndex < 0) return;
+        if (_updatingExtensionSource || ExtensionSourceBox.SelectedIndex < 0 || !_session.HasRwmlEngine) return;
         var settings = LauncherSettings.Load();
         var game = settings.FindGame(_session.GameDirectory);
         if (game is null) return;
@@ -126,7 +113,7 @@ public partial class LaunchPage : UserControl
         BrowseGameJavaButton.IsEnabled = !GameJavaPath.IsReadOnly;
         _displayedJavaPath = home ?? string.Empty;
         GameJavaPath.Text = _displayedJavaPath;
-        GameJavaError.Text = string.Empty;
+        GameJavaInfo.IsOpen = false;
     }
 
     private void UseGlobalJavaClick(object sender, RoutedEventArgs e)
@@ -176,7 +163,7 @@ public partial class LaunchPage : UserControl
         }
         catch (Exception failure)
         {
-            GameJavaError.Text = failure.Message;
+            ShowCardInfo(GameJavaInfo, InfoBarSeverity.Error, failure.Message);
             if (useGlobal)
             {
                 GameJavaPath.IsReadOnly = false;
@@ -188,7 +175,7 @@ public partial class LaunchPage : UserControl
 
     private void ChangeGameJarClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || _busy || _installingJar) return;
+        if (sender is not Button button || _owner.IsActive) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         var latest = new MenuItem { Header = Strings.InstallLatestGameJar };
         var local = new MenuItem { Header = Strings.ChooseLocalGameJar };
@@ -204,31 +191,59 @@ public partial class LaunchPage : UserControl
         menu.IsOpen = true;
     }
 
-    private async Task InstallGameJarAsync(string? file)
+    private Task InstallGameJarAsync(string? file) => ChangeEngineAsync(async () =>
     {
-        if (_busy || _installingJar) return;
-        var session = _session;
-        _installingJar = true;
-        UpdateStartAvailability();
-        JarStatus.Text = Strings.GameJarWorking;
+        var payload = file is null
+            ? await GamePayloadSource.DownloadAsync(null)
+            : await Task.Run(() => GamePayloadSource.UseLocal(file));
+        var result = await Task.Run(() => GameInstaller.Install(_session.GameDirectory, payload, null, _session.Log));
+        return string.Format(Strings.GameJarInstalled, result.Version);
+    });
+
+    private async void RemoveEngineClick(object sender, RoutedEventArgs e)
+    {
+        if (_owner.IsActive || !_session.HasRwmlEngine) return;
+        if (!await FluentDialogs.ConfirmAsync(_window, Strings.RemoveRwmlEngine, Strings.RemoveRwmlEngineConfirm,
+            Strings.RemoveRwmlEngine, Strings.CommonCancel, danger: true))
+            return;
+
+        await ChangeEngineAsync(async () =>
+        {
+            await Task.Run(() => GameInstaller.RestoreOriginalEngine(_session.GameDirectory, _session.Log));
+            return Strings.RwmlEngineRemoved;
+        });
+    }
+
+    private async Task ChangeEngineAsync(Func<Task<string>> change)
+    {
+        if (_owner.IsActive) return;
+        _changingEngine = true;
+        _owner.UpdateStartAvailability();
+        ShowCardInfo(EngineInfo, InfoBarSeverity.Informational, Strings.GameJarWorking);
         try
         {
-            var payload = file is null
-                ? await GamePayloadSource.DownloadAsync(null)
-                : await Task.Run(() => GamePayloadSource.UseLocal(file));
-            var result = await Task.Run(() => GameInstaller.Install(session.GameDirectory, payload, null, session.Log));
-            session.ActivateEngineVersion();
-            JarStatus.Text = string.Format(Strings.GameJarInstalled, result.Version);
+            var message = await change();
+            _session.ActivateEngineVersion();
+            ShowCardInfo(EngineInfo, InfoBarSeverity.Success, message);
         }
         catch (Exception failure)
         {
-            JarStatus.Text = failure.Message;
+            ShowCardInfo(EngineInfo, InfoBarSeverity.Error, failure.Message);
         }
         finally
         {
-            _installingJar = false;
+            _changingEngine = false;
             RefreshAll();
+            _owner.UpdateStartAvailability();
+            _window.RefreshExtensionSections();
         }
+    }
+
+    private static void ShowCardInfo(InfoBar info, InfoBarSeverity severity, string message)
+    {
+        info.Severity = severity;
+        info.Message = message;
+        info.IsOpen = true;
     }
 
     private void ApplyLabels()
@@ -276,24 +291,46 @@ public partial class LaunchPage : UserControl
 
     internal void UpdateStartAvailability()
     {
-        RemoveGameButton.IsEnabled = CanRemove;
+        var available = !_owner.IsActive;
         if (!_busy)
-            StartButton.IsEnabled = !_owner.IsActive && !_installingJar && _session.HasGameExecutable;
+            StartButton.IsEnabled = available && _session.HasGameExecutable;
+        var hasEngine = _session.HasRwmlEngine;
+        var hasBackup = File.Exists(Path.Combine(_session.GameDirectory, GameInstaller.BackupName));
+        ExtensionSourceBox.IsEnabled = available && hasEngine;
+        InstallEngineButton.IsEnabled = available;
+        RemoveEngineButton.IsEnabled = available && hasEngine && hasBackup;
+        RemoveEngineButton.ToolTip = hasEngine && !hasBackup ? Strings.RwmlEngineBackupMissing : null;
+        SteamEntrySwitch.IsEnabled = available && !_session.SessionMode;
     }
 
     private void RefreshAll()
     {
+        var client = GameLocator.SteamClientForGame(_session.GameDirectory);
+        SteamEntryCard.Visibility = client is not null ? Visibility.Visible : Visibility.Collapsed;
+        _steamOptionsState = client is not null ? ReadSteamOptions(client) : SteamLaunchOptionsState.Unavailable;
+        SteamEntrySwitch.IsChecked = _steamOptionsState is SteamLaunchOptionsState.Configured
+            or SteamLaunchOptionsState.DifferentRwmlCommand;
+
         var java = _session.FindJavaHome();
         RefreshBadges(SafeEntries(), java);
 
-        GamePathText.Text = Strings.GamePathLabel + _session.GameDirectory;
-        JavaPathText.Text = java is not null
-            ? Strings.JavaPathLabel + java
-            : Strings.Java25Missing;
+        var version = GameVersion.Read(_session.GameDirectory);
+        HeaderGameVersion.Text = version is null ? Strings.GameVersionUnknown
+            : string.Format(Strings.GameVersionLabel, version);
 
         StartHint.Text = string.Empty;
-        var pending = _session.ActiveLibrary.VersionSelectionRequired;
-        if (pending)
+        var hasEngine = _session.HasRwmlEngine;
+        EngineStatus.Text = hasEngine
+            ? string.Format(Strings.RwmlEngineInstalledVersion, _session.InstalledVersion is { Length: > 0 } engineVersion
+                ? engineVersion : JarVersion.Unknown)
+            : Strings.NotInstalled;
+        if (!hasEngine)
+        {
+            NoticeBorder.Visibility = Visibility.Visible;
+            NoticeText.Text = Strings.RwmlEngineRequiredForExtensions;
+            ChooseVersionButton.Visibility = Visibility.Collapsed;
+        }
+        else if (_session.ActiveLibrary.VersionSelectionRequired)
         {
             NoticeBorder.Visibility = Visibility.Visible;
             NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
@@ -350,10 +387,82 @@ public partial class LaunchPage : UserControl
             badge.ToolTip = details;
         }
 
-        var entryInstalled = _session.IsEntryInstalled();
-        AddBadge(entryInstalled ? Strings.SteamEntryInstalled : Strings.LauncherIsNotTheGameEntry,
-            entryInstalled ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+        if (SteamEntryCard.Visibility == Visibility.Visible)
+        {
+            var status = _steamOptionsState switch
+            {
+                SteamLaunchOptionsState.Configured => Strings.SteamEntryInstalled,
+                SteamLaunchOptionsState.Removed => Strings.LauncherIsNotTheGameEntry,
+                SteamLaunchOptionsState.DifferentRwmlCommand => Strings.SteamLaunchOptionsMismatch,
+                _ => Strings.SteamLaunchOptionsUnknown,
+            };
+            AddBadge(status, _steamOptionsState == SteamLaunchOptionsState.Configured
+                ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+        }
     }
+
+    private SteamLaunchOptionsState ReadSteamOptions(string client)
+    {
+        try
+        {
+            return SteamLaunchOptions.Read(client, SteamEntry.LaunchOptions(_session.GameDirectory));
+        }
+        catch (InvalidOperationException)
+        {
+            return SteamLaunchOptionsState.Unavailable;
+        }
+    }
+
+    private async void SteamEntryClick(object sender, RoutedEventArgs e)
+    {
+        if (_owner.IsActive || _session.SessionMode) return;
+
+        var enable = SteamEntrySwitch.IsChecked == true;
+        _changingSteamEntry = true;
+        _owner.UpdateStartAvailability();
+        try
+        {
+            var directory = _session.GameDirectory;
+            var client = GameLocator.SteamClientForGame(directory);
+            if (client is null) return;
+            var options = SteamEntry.LaunchOptions(directory);
+            var restore = enable && SetupService.ReplacedEntries(directory).Count > 0;
+            var message = enable ? Strings.SteamConfirmEnable : Strings.SteamConfirmDisable;
+            if (restore) message += Environment.NewLine + Strings.SteamConfirmRestoreEntry;
+            if (!await FluentDialogs.ConfirmAsync(_window, Strings.SteamEntryTakeover, message,
+                Strings.SteamConfirmButton, Strings.CommonCancel))
+                return;
+
+            SteamEntryInfo.IsClosable = false;
+            ShowCardInfo(SteamEntryInfo, InfoBarSeverity.Informational, Strings.SteamAutoWorking);
+            if (restore) await SteamEntry.RestoreOriginalAsync(directory, _session.Log);
+            await SteamEntry.UpdateLaunchOptionsAsync(client, directory, enable);
+
+            var state = SteamLaunchOptions.Read(client, options);
+            var expected = enable ? SteamLaunchOptionsState.Configured : SteamLaunchOptionsState.Removed;
+            if (state != expected)
+            {
+                var failure = state == SteamLaunchOptionsState.Unavailable ? Strings.SteamLaunchOptionsReadFailed
+                    : enable ? Strings.SteamLaunchOptionsNotDetected : Strings.SteamLaunchOptionsStillPresent;
+                ShowCardInfo(SteamEntryInfo, InfoBarSeverity.Warning, failure);
+                return;
+            }
+            ShowCardInfo(SteamEntryInfo, InfoBarSeverity.Success,
+                enable ? Strings.SteamEntryInstalled : Strings.LauncherIsNotTheGameEntry);
+        }
+        catch (Exception failure)
+        {
+            ShowCardInfo(SteamEntryInfo, InfoBarSeverity.Error, failure.Message);
+        }
+        finally
+        {
+            SteamEntryInfo.IsClosable = true;
+            _changingSteamEntry = false;
+            _owner.UpdateStartAvailability();
+            RefreshAll();
+        }
+    }
+
 
     private string ConfigurationKey(IEnumerable<(ExtensionEntry Entry, string Key)> snapshot)
     {
@@ -373,6 +482,7 @@ public partial class LaunchPage : UserControl
 
     private IReadOnlyList<Rwml.Win.Core.Extensions.ExtensionEntry> SafeEntries()
     {
+        if (!_session.HasRwmlEngine) return [];
         try
         {
             return _session.ActiveLibrary.Entries();
@@ -429,7 +539,7 @@ public partial class LaunchPage : UserControl
     {
         if (IsRunning)
         {
-            await ConfirmRestartAsync();
+            await ConfirmCloseGameAsync();
             return;
         }
         if (_busy)
@@ -440,10 +550,10 @@ public partial class LaunchPage : UserControl
                 StartButton.IsEnabled = false;
                 return;
             }
-            if (_activeLaunch.Process.HasExited) return;
+            if (_activeLaunch.HasExited) return;
             try
             {
-                _activeLaunch.Process.Kill(entireProcessTree: true);
+                _activeLaunch.Stop();
                 _cancelled = true;
                 StartButton.IsEnabled = false;
             }
@@ -454,37 +564,35 @@ public partial class LaunchPage : UserControl
             return;
         }
 
-        if (_owner.IsActive || _installingJar) return;
+        if (_owner.IsActive) return;
         _session.ActivateEngineVersion();
         Expand();
-        if (!CanStartGame()) return;
+        if (!await CanStartGameAsync()) return;
+        if (_owner.IsActive) return;
 
-        do
-        {
-            _restartRequested = false;
-            await RunGameAsync();
-        }
-        while (_restartRequested);
+        var steamClient = !_session.SessionMode ? GameLocator.SteamClientForGame(_session.GameDirectory) : null;
+        if (steamClient is not null && ReadSteamOptions(steamClient) != SteamLaunchOptionsState.Configured)
+            steamClient = null;
+        await RunGameAsync(steamClient);
     }
 
-    private async Task ConfirmRestartAsync()
+    private async Task ConfirmCloseGameAsync()
     {
         if (_activeLaunch is not { } monitor || !StartButton.IsEnabled) return;
 
         StartButton.IsEnabled = false;
         try
         {
-            if (!await FluentDialogs.ConfirmAsync(_window, Strings.RestartGame,
-                Strings.RestartGameConfirmation, Strings.Restart, Strings.CommonCancel, danger: true))
+            if (!await FluentDialogs.ConfirmAsync(_window, Strings.CloseGame,
+                Strings.ForceCloseGameConfirmation, Strings.ForceCloseGame, Strings.CommonCancel, danger: true))
             {
                 return;
             }
 
-            if (_activeLaunch != monitor || monitor.Process.HasExited || !CanStartGame()) return;
-            if (_activeLaunch != monitor || monitor.Process.HasExited) return;
+            if (_activeLaunch != monitor || monitor.HasExited) return;
 
-            monitor.Process.Kill(entireProcessTree: true);
-            _restartRequested = true;
+            monitor.Stop();
+            _forceCloseRequested = true;
         }
         catch (Exception failure)
         {
@@ -492,18 +600,18 @@ public partial class LaunchPage : UserControl
         }
         finally
         {
-            if (_activeLaunch == monitor && !_restartRequested)
+            if (_activeLaunch == monitor && !_forceCloseRequested)
             {
                 StartButton.IsEnabled = true;
             }
         }
     }
 
-    private bool CanStartGame()
+    private async Task<bool> CanStartGameAsync()
     {
         if (!TrySaveJvm(notify: false)) return false;
 
-        if (_session.ActiveLibrary.VersionSelectionRequired && !ResolveVersions())
+        if (_session.HasRwmlEngine && _session.ActiveLibrary.VersionSelectionRequired && !await ResolveVersionsAsync())
         {
             RefreshAll();
             return false;
@@ -518,26 +626,29 @@ public partial class LaunchPage : UserControl
         return true;
     }
 
-    private async Task RunGameAsync()
+    private async Task RunGameAsync(string? steamClient)
     {
+        var hasEngine = _session.HasRwmlEngine;
         var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
-        var configuration = ConfigurationKey(snapshot);
+        var configuration = hasEngine ? ConfigurationKey(snapshot) : string.Empty;
         void RecordResult(LoadState result)
         {
+            if (!hasEngine) return;
             _history.Record(configuration, result, snapshot,
                 _activeLaunch?.LoadedIds ?? [], _activeLaunch?.Problems ?? []);
             RefreshBadges(SafeEntries(), _session.FindJavaHome());
         }
 
         LaunchLog.Clear();
-        LogExpander.IsExpanded = false;
+        LogExpander.Visibility = Visibility.Visible;
+        LogExpander.IsExpanded = true;
         CopyLogButton.Content = Strings.CopyAll;
         using var preparation = new CancellationTokenSource();
         _preparation = preparation;
         _busy = true;
         _owner.UpdateStartAvailability();
-        ExtensionSourceBox.IsEnabled = false;
         _cancelled = false;
+        _forceCloseRequested = false;
         StartButton.Content = Strings.CancelLaunch;
         StartButton.IsEnabled = true;
         LoadingPanel.Visibility = Visibility.Visible;
@@ -547,22 +658,25 @@ public partial class LaunchPage : UserControl
         ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         ProgressText.Text = Strings.LauncherLoading;
         PercentText.Text = "";
-        StageTitle.Text = Strings.PreparingJava;
+        StageTitle.Text = steamClient is null ? Strings.PreparingJava : Strings.SteamStartRequested;
         StartHint.Text = string.Empty;
 
         try
         {
-            using var job = GameProcessJob.Create(_session.Log);
+            using var job = steamClient is null ? GameProcessJob.Create(_session.Log) : null;
             var javaProgress = new Progress<JavaProgress>(update =>
             {
                 if (_preparation != preparation || _activeLaunch is not null) return;
+                StageTitle.Text = Strings.PreparingJava;
                 ProgressText.Text = update.Stage;
                 ProgressBar.IsIndeterminate = update.Total <= 0;
                 ProgressBar.Value = update.Percent;
                 PercentText.Text = update.Total > 0 ? update.Percent + "%" : "";
             });
-            using var monitor = await LaunchService.StartGameAsync(_session.GameDirectory,
-                _session.ForwardedArguments, _session.Log, javaProgress, preparation.Token);
+            using ILaunchMonitor monitor = steamClient is null
+                ? await LaunchService.StartGameAsync(_session.GameDirectory, _session.ForwardedArguments,
+                    _session.Log, javaProgress, preparation.Token)
+                : await SteamGameMonitor.StartAsync(steamClient, javaProgress, preparation.Token);
             ProgressBar.Value = 0;
             ProgressBar.IsIndeterminate = true;
             PercentText.Text = "";
@@ -570,20 +684,25 @@ public partial class LaunchPage : UserControl
             ProgressText.Text = Strings.LauncherLoading;
             _activeLaunch = monitor;
             _logTimer.Start();
-            job?.Assign(monitor.Process, _session.Log);
             monitor.ProgressChanged += progress => Dispatcher.BeginInvoke(() =>
             {
                 if (_activeLaunch == monitor && !_cancelled && !IsRunning) OnStagingProgress(progress);
             });
-            monitor.LineRead += line =>
+            if (monitor is LaunchMonitor local)
             {
-                if (line.StartsWith("[rwml]", StringComparison.Ordinal)
-                    || line.StartsWith("[rwml:1]", StringComparison.Ordinal)
-                    || line.StartsWith("[builtin]", StringComparison.Ordinal))
+                job?.Assign(local.Process, _session.Log);
+                local.LineRead += line =>
                 {
-                    _session.Log(line);
-                }
-            };
+                    if (line.StartsWith("[rwml]", StringComparison.Ordinal)
+                        || line.StartsWith("[rwml:1]", StringComparison.Ordinal)
+                        || line.StartsWith("[builtin]", StringComparison.Ordinal))
+                        _session.Log(line);
+                };
+            }
+            else if (monitor is SteamGameMonitor { CurrentProgress: { } current })
+            {
+                OnStagingProgress(current);
+            }
 
             var outcome = await monitor.WaitForStagingAsync();
             while (outcome.TimedOut && !_cancelled)
@@ -596,12 +715,12 @@ public partial class LaunchPage : UserControl
             if (_cancelled)
             {
                 await monitor.Completion;
+                UpdateLog(monitor.RecentLog);
                 LoadingPanel.Visibility = Visibility.Collapsed;
                 StartHint.Text = Strings.LaunchCancelled;
                 return;
             }
 
-            _logTimer.Stop();
             if (outcome.Problems.Count > 0)
             {
                 RecordResult(LoadState.Failed);
@@ -622,15 +741,14 @@ public partial class LaunchPage : UserControl
             var keepOpen = LauncherSettings.Load().KeepLauncherOpen;
             IsRunning = true;
             LoadingPanel.Visibility = Visibility.Collapsed;
-            StartButton.IsEnabled = keepOpen;
-            StartButton.Content = keepOpen ? Strings.Restart : Strings.GameRunning;
+            StartButton.IsEnabled = true;
+            StartButton.Content = Strings.CloseGame;
             if (!keepOpen) _window.Hide();
 
             var exitCode = await monitor.Completion;
             IsRunning = false;
-            if (_restartRequested) return;
-
-            if (exitCode != 0)
+            UpdateLog(monitor.RecentLog);
+            if (exitCode != 0 && !_forceCloseRequested)
             {
                 RecordResult(LoadState.Failed);
                 if (!_window.IsVisible) _window.Show();
@@ -638,11 +756,7 @@ public partial class LaunchPage : UserControl
                 ShowLaunchFailure(string.Format(Strings.GameExitCode, exitCode));
                 return;
             }
-            if (!_window.IsVisible)
-            {
-                Application.Current.Shutdown(exitCode);
-                return;
-            }
+            if (!_window.IsVisible) _window.Show();
 
             ApplyLabels();
             RefreshAll();
@@ -660,7 +774,6 @@ public partial class LaunchPage : UserControl
         }
         catch (Exception failure)
         {
-            _restartRequested = false;
             _session.Log("Launch failed: " + failure);
             RecordResult(LoadState.Failed);
             ShowLaunchFailure(failure.ToString());
@@ -672,7 +785,6 @@ public partial class LaunchPage : UserControl
             _preparation = null;
             _activeLaunch = null;
             _busy = false;
-            ExtensionSourceBox.IsEnabled = true;
             StartButton.Content = Strings.LauncherStart;
             _owner.UpdateStartAvailability();
             _window.RefreshExtensionSections();
@@ -744,7 +856,7 @@ public partial class LaunchPage : UserControl
         }
     }
 
-    private bool ResolveVersions()
+    private async Task<bool> ResolveVersionsAsync()
     {
         var archives = VersionGroup.Scan(_session.ActiveLibrary.Directory);
         var groups = VersionGroup.FromArchives(archives,
@@ -761,8 +873,8 @@ public partial class LaunchPage : UserControl
             return false;
         }
 
-        var dialog = new VersionDialog(groups, _window);
-        if (dialog.ShowDialog() != true)
+        var dialog = new VersionDialog(groups);
+        if (!await dialog.ShowForWindowAsync(_window))
         {
             return false;
         }
@@ -785,10 +897,10 @@ public partial class LaunchPage : UserControl
         return !_session.ActiveLibrary.VersionSelectionRequired;
     }
 
-    private void ChooseVersionClick(object sender, RoutedEventArgs e)
+    private async void ChooseVersionClick(object sender, RoutedEventArgs e)
     {
         _session.VersionPrompted = true;
-        ResolveVersions();
+        await ResolveVersionsAsync();
     }
 
     private void SaveJvmClick(object sender, RoutedEventArgs e) => TrySaveJvm(notify: true);
@@ -818,6 +930,21 @@ public partial class LaunchPage : UserControl
         {
             ShowError(failure.Message);
             return false;
+        }
+    }
+
+    private void OpenGameFolderClick(object sender, RoutedEventArgs e) => Open(_session.GameDirectory);
+
+    private void OpenDataFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_session.DataDirectory);
+            Open(_session.DataDirectory);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            ShowError(failure.Message);
         }
     }
 

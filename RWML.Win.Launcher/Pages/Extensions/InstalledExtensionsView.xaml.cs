@@ -186,7 +186,7 @@ public partial class InstalledExtensionsView : UserControl
     {
         // Enabling or disabling an extension only persists a flag, so it stays available while
         // the repository catalog or an archive download is in progress.
-        if (_global || sender is not CheckBox { Tag: ExtensionItem item } box || !item.Entry.Valid
+        if (_global || !_session.HasRwmlEngine || sender is not CheckBox { Tag: ExtensionItem item } box || !item.Entry.Valid
             || item.Entry.Id is null)
         {
             return;
@@ -276,6 +276,12 @@ public partial class InstalledExtensionsView : UserControl
 
         try
         {
+            if (!_global && !_session.HasRwmlEngine)
+            {
+                ShowError(Strings.RwmlEngineRequiredForExtensions);
+                return;
+            }
+
             if (_global && !GlobalExtensionInstall.CanWrite())
                 await GlobalExtensionInstall.RunArchiveElevatedAsync("remove", Path.GetFileName(item.Entry.Source));
             else
@@ -292,14 +298,15 @@ public partial class InstalledExtensionsView : UserControl
         RefreshInstalled();
     }
 
-    private void ChooseVersionClick(object sender, RoutedEventArgs e)
+    private async void ChooseVersionClick(object sender, RoutedEventArgs e)
     {
+        if (!_global && !_session.HasRwmlEngine) return;
         var button = sender as Button;
         var target = (button?.Tag as ExtensionItem)?.Entry.Id;
-        ResolveVersions(target);
+        await ResolveVersionsAsync(target);
     }
 
-    private void ResolveVersions(string? id)
+    private async Task ResolveVersionsAsync(string? id)
     {
         var archives = VersionGroup.Scan(_library.Directory);
         var groups = VersionGroup.FromArchives(archives,
@@ -320,8 +327,8 @@ public partial class InstalledExtensionsView : UserControl
             return;
         }
 
-        var dialog = new VersionDialog(groups, _window);
-        if (dialog.ShowDialog() != true)
+        var dialog = new VersionDialog(groups);
+        if (!await dialog.ShowForWindowAsync(_window))
         {
             return;
         }
@@ -365,6 +372,12 @@ public partial class InstalledExtensionsView : UserControl
     internal async Task ImportFilesAsync(string[] paths)
     {
         if (IsImporting || _reference) return;
+        if (!_global && !_session.HasRwmlEngine)
+        {
+            ShowError(Strings.RwmlEngineRequiredForExtensions);
+            return;
+        }
+
         if (!_global && (_window.GameActive || LocalDirectoryChanged()))
         {
             ShowError(Strings.ExitTheGameBeforeSwitchingFolders);

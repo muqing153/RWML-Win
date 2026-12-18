@@ -4,7 +4,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
-using Rwml.Win.Core.Extensions;
+using Rwml.Win.Core.Config;
+using Rwml.Win.Core.Game;
+using Rwml.Win.Core.Launch;
 using Rwml.Win.Core.Repository;
 using Rwml.Win.Core.Versions;
 using Rwml.Win.Launcher.Dialogs;
@@ -18,8 +20,11 @@ public sealed partial class ExtensionCatalogPage : UserControl
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
     private readonly ObservableCollection<BrowseItem> _browse = new();
-    private readonly Dictionary<string, string> _installedVersions = new(StringComparer.Ordinal);
     private Catalog? _catalog;
+    private Catalog? _displayCatalog;
+    private Uri? _loadedSource;
+    private IReadOnlyList<ExtensionInstallTarget> _targets = [];
+    private IReadOnlyList<(ExtensionInstallTarget Target, AvailableUpdate Update)> _availableUpdates = [];
     private bool _busy;
     private bool _browseLoaded;
     private string _browseQuery = string.Empty;
@@ -38,33 +43,42 @@ public sealed partial class ExtensionCatalogPage : UserControl
     {
         try
         {
-            var entries = await Task.Run(_session.Library.Entries);
-            RebuildInstalledVersions(entries);
+            _targets = await Task.Run(_session.ReadExtensionInstallTargets);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            _installedVersions.Clear();
+            _targets = [];
             _session.Log("Could not read extensions: " + failure.Message);
         }
     }
 
-    private void RebuildInstalledVersions(IReadOnlyList<ExtensionEntry> entries)
-    {
-        _installedVersions.Clear();
-        foreach (var entry in entries)
-        {
-            if (!entry.Valid || entry.BuiltIn || entry.Id is null || entry.Version.Length == 0)
-            {
-                continue;
-            }
+    private ExtensionInstallTarget? FindInstallTarget(string? directory) =>
+        _targets.FirstOrDefault(target => directory is null ? target.Directory is null
+            : LauncherSettings.SameDirectory(target.Directory, directory));
 
-            if (!_installedVersions.TryGetValue(entry.Id, out var current)
-                || ExtensionVersion.Compare(entry.Version, current) > 0)
+    private static string? InstalledVersion(ExtensionInstallTarget? target, string id)
+    {
+        string? latest = null;
+        if (target is null) return latest;
+
+        foreach (var entry in target.Entries)
+        {
+            if (!entry.BuiltIn && entry.Id == id && entry.Version.Length > 0
+                && (latest is null || ExtensionVersion.Compare(entry.Version, latest) > 0))
             {
-                _installedVersions[entry.Id] = entry.Version;
+                latest = entry.Version;
             }
         }
+
+        return latest;
     }
+
+    private static bool HasUpdate(ExtensionInstallTarget? target, CatalogEntry? release) =>
+        target is not null && release is not null
+        && RepositoryClient.AvailableUpdates([release], target.Entries, "jvm").Count > 0;
+
+    private static string? InstallDirectory(GameProfile? game) =>
+        game is { UseGlobalExtensions: false } ? game.Directory : null;
 
     private async void CatalogLoaded(object sender, RoutedEventArgs e)
     {
@@ -73,7 +87,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
             return;
         }
 
-        if (!_browseLoaded)
+        if (!_browseLoaded || _loadedSource != _session.Repository.Location)
         {
             await LoadBrowseAsync(refresh: false);
             return;
@@ -113,9 +127,14 @@ public sealed partial class ExtensionCatalogPage : UserControl
         {
             await RefreshInstalledVersionsAsync();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            _catalog = refresh
-                ? await _session.Repository.RefreshAsync(timeout.Token)
-                : await _session.Repository.CatalogAsync(timeout.Token);
+            var repository = _session.Repository;
+            var catalog = refresh
+                ? await repository.RefreshAsync(timeout.Token)
+                : await repository.CatalogAsync(timeout.Token);
+            var displayCatalog = await repository.BrowseCatalogAsync(catalog, timeout.Token);
+            _catalog = catalog;
+            _displayCatalog = displayCatalog;
+            _loadedSource = repository.Location;
             _browseLoaded = true;
             BrowseStatus.Text = string.Empty;
             RebuildBrowse();
@@ -123,6 +142,8 @@ public sealed partial class ExtensionCatalogPage : UserControl
         catch (OperationCanceledException)
         {
             _catalog = null;
+            _displayCatalog = null;
+            _browseLoaded = false;
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
@@ -132,6 +153,8 @@ public sealed partial class ExtensionCatalogPage : UserControl
         catch (Exception failure)
         {
             _catalog = null;
+            _displayCatalog = null;
+            _browseLoaded = false;
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
@@ -148,26 +171,37 @@ public sealed partial class ExtensionCatalogPage : UserControl
 
     private void RebuildBrowse()
     {
-        if (_catalog is null)
+        if (_catalog is null || _displayCatalog is null)
         {
             return;
         }
 
-        _browse.Clear();
-        foreach (var entry in _catalog.BrowseEntries()
-                     .Where(entry => entry.Supports("jvm") && MatchesBrowse(entry))
-                     .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+        _availableUpdates = _targets.SelectMany(target =>
+            RepositoryClient.AvailableUpdates(_catalog.Entries, target.Entries, "jvm")
+                .Select(update => (target, update))).ToArray();
+        _updates = _availableUpdates.Select(item => item.Update.Id).Distinct(StringComparer.Ordinal).Count();
+        var defaultTarget = FindInstallTarget(InstallDirectory(LauncherSettings.Load().DefaultGame));
+
+        var rows = new List<BrowseItem>();
+        foreach (var entry in _displayCatalog.BrowseEntries()
+                     .Where(entry => entry.Supports("jvm") && MatchesBrowse(entry)))
         {
-            _installedVersions.TryGetValue(entry.Id, out var installed);
-            var preview = _catalog.FindPreview(entry.Id) is not null
-                          && _catalog.Find(entry.Id) is null;
-            var supported = entry.ArtifactsFor("jvm").Any(artifact => artifact.Usable());
-            _browse.Add(new BrowseItem(entry, installed, preview, supported));
+            var installed = InstalledVersion(defaultTarget, entry.Id);
+            var stable = _catalog.Find(entry.Id);
+            var release = stable ?? _catalog.FindPreview(entry.Id);
+            var artifacts = release?.ArtifactsFor("jvm");
+            var supported = artifacts is { Count: > 0 } && artifacts.All(artifact => artifact.Usable());
+            rows.Add(new BrowseItem(entry, installed, stable is null && release is not null,
+                supported, release?.Version, HasUpdate(defaultTarget, release)));
         }
 
-        _updates = _catalog.Entries.Count(entry => entry.Supports("jvm")
-            && _installedVersions.TryGetValue(entry.Id, out var version)
-            && ExtensionVersion.Compare(entry.Version, version) > 0);
+        _browse.Clear();
+        foreach (var row in rows.OrderByDescending(row => row.HasUpdate)
+                     .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            _browse.Add(row);
+        }
+
         UpdatesText.Text = _updates > 0
             ? string.Format(Strings.ExtensionsUpdatesAvailable, _updates)
             : Strings.ExtensionsNoUpdates;
@@ -193,7 +227,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
                || Contains(entry.Id, _browseQuery)
                || Contains(entry.Summary, _browseQuery)
                || Contains(entry.Description, _browseQuery)
-               || entry.Tags.Any(tag => Contains(tag, _browseQuery));
+               || entry.Tags.Concat(entry.Categories).Concat(entry.Platforms).Any(value => Contains(value, _browseQuery));
     }
 
     private void BrowseSearchChanged(object sender, TextChangedEventArgs e)
@@ -204,30 +238,41 @@ public sealed partial class ExtensionCatalogPage : UserControl
 
     private void InstallClick(object sender, RoutedEventArgs e)
     {
-        if (_busy || sender is not Button { Tag: BrowseItem item } || !item.CanInstall)
+        if (_busy || sender is not Button { Tag: BrowseItem item } button || !item.CanInstall || _catalog is null)
         {
             return;
         }
 
-        var menu = new ContextMenu { PlacementTarget = (Button)sender,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        foreach (var game in Rwml.Win.Core.Config.LauncherSettings.Load().Games)
+        var release = item.IsPreview ? _catalog.FindPreview(item.Id) : _catalog.Find(item.Id);
+        var menu = new ContextMenu
         {
+            PlacementTarget = button,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        foreach (var game in LauncherSettings.Load().Games)
+            AddDestination(game.Name, game.Directory);
+
+        AddDestination(Strings.GlobalExtensions, null);
+        button.ContextMenu = menu;
+        menu.IsOpen = true;
+
+        void AddDestination(string name, string? directory)
+        {
+            var canInstall = directory is null || GameInstaller.HasRwmlEngine(directory);
+            var target = FindInstallTarget(directory);
+            var installed = InstalledVersion(target, item.Id);
+            var action = BrowseItem.GetActionText(installed, HasUpdate(target, release));
             var destination = new MenuItem
             {
-                Header = new TextBlock { Text = string.Format(Strings.InstallToGame, game.Name) },
-                ToolTip = Path.Combine(game.Directory, "extensions"),
+                Header = new TextBlock { Text = $"【{name}】{(canInstall ? action : Strings.RwmlEngineRequiredForExtensions)}" },
+                IsEnabled = canInstall,
+                ToolTip = !canInstall ? Strings.RwmlEngineRequiredForExtensions
+                    : directory is null ? LauncherSettings.GlobalExtensionDirectory : GameExtensionScope.LocalDirectory(directory),
             };
-            destination.Click += async (_, _) => await InstallToAsync(item, game.Directory);
+            destination.Click += async (_, _) => await InstallToAsync(item, directory);
             menu.Items.Add(destination);
         }
-
-        var global = new MenuItem { Header = Strings.InstallToGlobal,
-            ToolTip = Rwml.Win.Core.Config.LauncherSettings.GlobalExtensionDirectory };
-        global.Click += async (_, _) => await InstallToAsync(item, null);
-        menu.Items.Add(global);
-        ((Button)sender).ContextMenu = menu;
-        menu.IsOpen = true;
     }
 
     private async Task InstallToAsync(BrowseItem item, string? gameDirectory)
@@ -243,8 +288,10 @@ public sealed partial class ExtensionCatalogPage : UserControl
                 Strings.ExtensionsConfirmPreview, Strings.CommonCancel))
                 return;
 
-            if (gameDirectory is not null && !Rwml.Win.Core.Game.GameLocator.IsGameDirectory(gameDirectory))
+            if (gameDirectory is not null && !GameLocator.IsGameDirectory(gameDirectory))
                 throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
+            if (gameDirectory is not null && !GameInstaller.HasRwmlEngine(gameDirectory))
+                throw new InvalidOperationException(Strings.RwmlEngineRequiredForExtensions);
 
             BrowseProgress.Visibility = Visibility.Visible;
             BrowseProgress.IsIndeterminate = true;
@@ -252,8 +299,10 @@ public sealed partial class ExtensionCatalogPage : UserControl
             if (gameDirectory is null && !GlobalExtensionInstall.CanWrite())
             {
                 await GlobalExtensionInstall.RunElevatedAsync(_session.Repository.Location,
-                    item.Id, item.IsPreview ? item.Version : string.Empty);
-                BrowseStatus.Text = string.Format(Strings.ExtensionsInstallDone, item.Name, item.Version);
+                    item.Id, item.IsPreview ? item.InstallVersion : string.Empty);
+                BrowseStatus.Text = string.Format(Strings.ExtensionsInstallDone, item.Name, item.InstallVersion);
+                await RefreshInstalledVersionsAsync();
+                RebuildBrowse();
                 return;
             }
 
@@ -261,7 +310,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
             var progress = new TransferProgress((done, total, message) =>
                 Dispatcher.BeginInvoke(new Action(() => ReportProgress(done, total, message))));
             var report = item.IsPreview
-                ? await repository.InstallPreviewAsync(item.Id, item.Version, progress)
+                ? await repository.InstallPreviewAsync(item.Id, item.InstallVersion, progress)
                 : await repository.InstallAsync(item.Id, progress);
             HandleReport(item, report);
             await RefreshInstalledVersionsAsync();
@@ -300,49 +349,43 @@ public sealed partial class ExtensionCatalogPage : UserControl
 
     }
 
-    private async void UpdateAllClick(object sender, RoutedEventArgs e)
-    {
-        if (_busy || _catalog is null || _updates == 0)
-        {
-            return;
-        }
+    private async void UpdateAllClick(object sender, RoutedEventArgs e) =>
+        await UpdateItemsAsync(_availableUpdates);
 
-        var updates = _catalog.Entries
-            .Where(entry => entry.Supports("jvm")
-                            && _installedVersions.TryGetValue(entry.Id, out var version)
-                            && ExtensionVersion.Compare(entry.Version, version) > 0)
-            .ToArray();
-        if (updates.Length == 0)
-        {
-            RebuildBrowse();
-            return;
-        }
+    private async Task UpdateItemsAsync(IReadOnlyList<(ExtensionInstallTarget Target, AvailableUpdate Update)> updates)
+    {
+        if (_busy || updates.Count == 0) return;
 
         _busy = true;
         SetBusy(true);
         BrowseProgress.Visibility = Visibility.Visible;
         BrowseProgress.IsIndeterminate = true;
         var completed = 0;
+        var failures = new List<string>();
         try
         {
-            foreach (var entry in updates)
+            var progress = new TransferProgress((done, total, message) =>
+                Dispatcher.BeginInvoke(new Action(() => ReportProgress(done, total, message))));
+            foreach (var (target, update) in updates)
             {
-                BrowseStatus.Text = string.Format(Strings.ExtensionsDownloading, entry.Name);
-                var progress = new TransferProgress((done, total, message) =>
-                    Dispatcher.BeginInvoke(new Action(() => ReportProgress(done, total, message))));
                 try
                 {
-                    var report = await _session.Repository.InstallAsync(entry.Id, progress);
-                    _session.Log("Updated " + report.Id + " to " + report.Version + ".");
-                    completed++;
+                    var report = await _session.UpdateExtensionAsync(update.Id, target.Directory, progress);
+                    if (report is { Failed.Count: > 0 })
+                        failures.Add(target.Name + " · " + update.Entry.Name + " — " + string.Join("; ", report.Failed.Values));
+                    else
+                        completed++;
                 }
                 catch (Exception failure)
                 {
-                    _session.Log("Update failed for " + entry.Id + ": " + failure);
+                    failures.Add(target.Name + " · " + update.Entry.Name + " — " + failure.Message);
+                    _session.Log("Update failed for " + update.Id + ": " + failure);
                 }
             }
 
-            BrowseStatus.Text = string.Format(Strings.ExtensionsUpdateDone, completed);
+            BrowseStatus.Text = failures.Count == 0
+                ? string.Format(Strings.ExtensionsUpdateDone, completed)
+                : string.Format(Strings.ExtensionsInstallPartial, failures.Count, string.Join("\n", failures));
             await RefreshInstalledVersionsAsync();
             RebuildBrowse();
         }
@@ -383,18 +426,11 @@ public sealed partial class ExtensionCatalogPage : UserControl
 
     private void HomepageClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: BrowseItem item }
-            || !Uri.TryCreate(item.Homepage, UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-        {
-            return;
-        }
-
         try
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = uri.AbsoluteUri,
+                FileName = RepositoryConfig.OfficialWebsite,
                 UseShellExecute = true,
             });
         }

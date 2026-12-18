@@ -101,6 +101,19 @@ public sealed class RepositoryClient : IDisposable
     public async Task<Catalog> CatalogAsync(CancellationToken cancellationToken = default) =>
         await LoadAsync(false, cancellationToken).ConfigureAwait(false);
 
+    public async Task<Catalog> BrowseCatalogAsync(Catalog installationCatalog,
+        CancellationToken cancellationToken = default)
+    {
+        if (_index != new Uri(RepositoryConfig.DefaultIndex))
+        {
+            return installationCatalog;
+        }
+
+        var source = new Uri(RepositoryConfig.OfficialSearch);
+        var document = await ReadIndexAsync(source, cancellationToken).ConfigureAwait(false);
+        return CatalogParser.Parse(Encoding.UTF8.GetString(document), source);
+    }
+
     public async Task<Catalog> RefreshAsync(CancellationToken cancellationToken = default) =>
         await LoadAsync(true, cancellationToken).ConfigureAwait(false);
 
@@ -248,7 +261,7 @@ public sealed class RepositoryClient : IDisposable
                 }
             }
 
-            var document = await ReadIndexAsync(cancellationToken).ConfigureAwait(false);
+            var document = await ReadIndexAsync(_index, cancellationToken).ConfigureAwait(false);
             var catalog = CatalogParser.Parse(Encoding.UTF8.GetString(document), _index);
             await SaveCatalogCacheAsync(document, cancellationToken).ConfigureAwait(false);
             lock (_gate)
@@ -289,9 +302,9 @@ public sealed class RepositoryClient : IDisposable
         }
     }
 
-    private async Task<byte[]> ReadIndexAsync(CancellationToken cancellationToken)
+    private async Task<byte[]> ReadIndexAsync(Uri source, CancellationToken cancellationToken)
     {
-        using var response = await _transport.GetAsync(_index, "application/json",
+        using var response = await _transport.GetAsync(source, "application/json",
             IndexReadTimeoutMillis, cancellationToken).ConfigureAwait(false);
         RepositoryConfig.RequireHttps(response.Uri, "The repository");
         if (response.Status != 200)

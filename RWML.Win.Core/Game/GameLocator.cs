@@ -15,6 +15,40 @@ public static partial class GameLocator
 {
     /// <summary>游戏安装目录的固定文件夹名。</summary>
     public const string FolderName = "Rusted Warfare";
+    public const string SteamAppId = "647960";
+
+    public static string? SteamClientForGame(string gameDirectory)
+    {
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameDirectory));
+        foreach (var root in SteamRoots())
+        {
+            var client = Path.Combine(root, "steam.exe");
+            if (!File.Exists(client)) continue;
+
+            try
+            {
+                foreach (var library in Libraries(root))
+                {
+                    var steamApps = Path.Combine(library, "steamapps");
+                    var common = Path.GetFullPath(Path.Combine(steamApps, "common"));
+                    if (!string.Equals(Path.GetDirectoryName(directory), common, IgnoreCase)) continue;
+
+                    var manifest = Path.Combine(steamApps, $"appmanifest_{SteamAppId}.acf");
+                    if (!File.Exists(manifest)) continue;
+
+                    var text = File.ReadAllText(manifest);
+                    var installName = SteamInstallDirectory().Match(text).Groups["directory"].Value;
+                    if (string.Equals(Path.GetFileName(directory), installName, IgnoreCase)) return client;
+                }
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                // An unreadable library cannot confirm that Steam installed this copy.
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>64 位原生启动器的可执行文件名。</summary>
     public const string MaximumExecutable = "Rusted Warfare - 64.exe";
@@ -39,7 +73,7 @@ public static partial class GameLocator
     /// 结果已去重但尚未验证是否为完整安装。
     /// </summary>
     /// <returns>候选游戏目录列表。</returns>
-    public static IReadOnlyList<string> Candidates()
+    public static IReadOnlyList<string> SteamCandidates()
     {
         var found = new List<string>();
         foreach (var steam in SteamRoots())
@@ -51,6 +85,12 @@ public static partial class GameLocator
             }
         }
 
+        return found;
+    }
+
+    public static IReadOnlyList<string> OtherCandidates()
+    {
+        var found = new List<string>();
         foreach (var location in UninstallLocations())
         {
             Add(found, location);
@@ -63,6 +103,10 @@ public static partial class GameLocator
 
         return found;
     }
+
+    public static IReadOnlyList<string> Candidates() =>
+        SteamCandidates().Concat(OtherCandidates()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
 
     /// <summary>返回第一个看起来是完整安装的目录。</summary>
     /// <returns>检测到的游戏目录，未找到则为 <c>null</c>。</returns>
@@ -143,29 +187,28 @@ public static partial class GameLocator
     }
 
     /// <summary>
-    /// 包装器实际要运行的可执行文件。当包装器替换了原生启动器后，原始文件以 <c>.rwml-original</c>
-    /// 形式存在于其旁；若再次运行包装器会形成递归，因此优先使用 64 位备份，其次未被替换的 64 位启动器，
-    /// 最后才是 32 位备份。单独的 32 位启动器无法运行 Java 25，故绝不单独选用。
+    /// 优先使用当前的原版 64 位入口。接管后使用 <c>.rwml-original</c> 备份，
+    /// 先检查 64 位备份，再检查 32 位备份。
     /// 备份缺失时返回 <c>null</c> 而非造成递归启动。
     /// </summary>
     /// <param name="directory">游戏目录。</param>
     /// <returns>应运行的可执行文件路径，无法确定时为 <c>null</c>。</returns>
     public static string? PreferredExecutable(string directory)
     {
-        var original = Path.Combine(directory, MaximumExecutableBackup);
-        if (File.Exists(original))
-        {
-            return original;
-        }
-
         var maximum = Path.Combine(directory, MaximumExecutable);
         if (File.Exists(maximum) && !SetupService.IsWrapper(maximum))
         {
             return maximum;
         }
 
+        var original = Path.Combine(directory, MaximumExecutableBackup);
+        if (File.Exists(original) && !SetupService.IsWrapper(original))
+        {
+            return original;
+        }
+
         var backup32 = Path.Combine(directory, ExecutableBackup);
-        return File.Exists(backup32) ? backup32 : null;
+        return File.Exists(backup32) && !SetupService.IsWrapper(backup32) ? backup32 : null;
     }
 
     /// <summary>判断路径是否为存在且长度大于 0 的文件。</summary>
@@ -262,7 +305,7 @@ public static partial class GameLocator
                         var location = entry?.GetValue("InstallLocation") as string;
                         if (display is not null
                             && display.Contains(FolderName, StringComparison.OrdinalIgnoreCase)
-                            && IsGameDirectory(location))
+                            && !string.IsNullOrWhiteSpace(location))
                         {
                             locations.Add(location!.TrimEnd('\\', '/'));
                         }
@@ -325,6 +368,9 @@ public static partial class GameLocator
     }
 
     /// <summary>用于从 <c>libraryfolders.vdf</c> 中提取 <c>"path"</c> 字段的正则。</summary>
+    [GeneratedRegex("\"installdir\"\\s+\"(?<directory>[^\"]+)\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SteamInstallDirectory();
+
     [GeneratedRegex("\"path\"\\s+\"(?<path>[^\"]+)\"", RegexOptions.CultureInvariant)]
     private static partial Regex LibraryPath();
 }

@@ -15,6 +15,7 @@ public partial class ExtensionManagerPage : UserControl
     private readonly Dictionary<string, GameSection> _games = new(StringComparer.OrdinalIgnoreCase);
     private readonly InstalledExtensionsView _global;
     private readonly CardExpander _globalSection;
+    private string? _defaultGameDirectory;
 
     public ExtensionManagerPage(MainWindow window)
     {
@@ -22,10 +23,11 @@ public partial class ExtensionManagerPage : UserControl
         InitializeComponent();
         var library = LauncherSession.CreateLibrary(LauncherSettings.GlobalExtensionDirectory, LauncherSettings.DataRoot);
         _global = new InstalledExtensionsView(window.Session, window, library: library, global: true);
-        _globalSection = MakeSection(Strings.GlobalExtensions, _global, expanded: true, refresh: _global.RefreshInstalled);
+        _globalSection = MakeSection(Strings.GlobalExtensions, _global, expanded: false, refresh: _global.RefreshInstalled);
         _global.ArchivesChanged += (_, _) =>
         {
-            foreach (var section in _games.Values) section.Reference?.RefreshInstalled();
+            foreach (var section in _games.Values.Where(section => section.UsesGlobal))
+                section.VisibleExtensions.RefreshInstalled();
         };
         Loaded += (_, _) => LoadSections();
         LoadSections();
@@ -49,6 +51,13 @@ public partial class ExtensionManagerPage : UserControl
 
         section.Expander.IsExpanded = true;
         section.Expander.BringIntoView();
+        if (!GameInstaller.HasRwmlEngine(game.Directory))
+        {
+            FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, Strings.RwmlEngineRequiredForExtensions,
+                Strings.CommonClose);
+            return;
+        }
+
         await section.Local.ImportFilesAsync(archives);
     }
 
@@ -57,13 +66,14 @@ public partial class ExtensionManagerPage : UserControl
         if (IsImporting) return;
         var settings = LauncherSettings.Load();
         var preferred = settings.DefaultGame;
+        var defaultChanged = !string.Equals(_defaultGameDirectory, preferred?.Directory, StringComparison.OrdinalIgnoreCase);
+        _defaultGameDirectory = preferred?.Directory;
         foreach (var directory in _games.Keys.Where(directory => settings.FindGame(directory) is null).ToArray())
             _games.Remove(directory);
         Sections.Children.Clear();
-        Sections.Children.Add(_globalSection);
-        if (_globalSection.IsExpanded) _global.RefreshInstalled();
         foreach (var profile in settings.OrderedGames())
         {
+            var isDefault = profile == preferred;
             if (!GameLocator.IsGameDirectory(profile.Directory))
             {
                 var missing = new TextBlock
@@ -71,7 +81,7 @@ public partial class ExtensionManagerPage : UserControl
                     Text = Strings.ThisFolderDoesNotContainGame,
                     TextWrapping = TextWrapping.Wrap,
                 };
-                Sections.Children.Add(MakeSection(profile.Name, missing, profile == preferred));
+                Sections.Children.Add(MakeSection(profile.Name, missing, isDefault));
                 continue;
             }
 
@@ -81,33 +91,36 @@ public partial class ExtensionManagerPage : UserControl
                 || !LauncherSettings.SameDirectory(game.LocalDirectory, localLibrary.Directory))
             {
                 var local = new InstalledExtensionsView(session, _window, library: localLibrary);
+                var displayed = profile.UseGlobalExtensions
+                    ? new InstalledExtensionsView(session, _window, library: session.GlobalReference, reference: true)
+                    : local;
+                var notice = new TextBlock
+                {
+                    Text = Strings.RwmlEngineRequiredForExtensions,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8),
+                };
+                notice.SetResourceReference(FrameworkElement.StyleProperty, "Muted");
                 var content = new StackPanel();
-                InstalledExtensionsView? reference = null;
-                if (profile.UseGlobalExtensions)
-                {
-                    reference = new InstalledExtensionsView(session, _window, library: session.GlobalReference, reference: true);
-                    content.Children.Add(new TextBlock { Text = Strings.GlobalExtensions, Margin = new Thickness(0, 0, 0, 8) });
-                    content.Children.Add(reference);
-                    content.Children.Add(new TextBlock { Text = Strings.LocalExtensions, Margin = new Thickness(0, 16, 0, 8) });
-                }
-
-                content.Children.Add(local);
-                game = new GameSection(MakeSection(profile.Name, content, profile == preferred, () =>
-                {
-                    local.RefreshInstalled();
-                    reference?.RefreshInstalled();
-                }), local, reference, profile.UseGlobalExtensions, localLibrary.Directory);
+                content.Children.Add(notice);
+                content.Children.Add(displayed);
+                var expander = MakeSection(profile.Name, content, isDefault, displayed.RefreshInstalled);
+                game = new GameSection(expander, local, displayed, notice, profile.UseGlobalExtensions, localLibrary.Directory);
                 _games[profile.Directory] = game;
             }
 
-            if (profile == preferred) game.Expander.IsExpanded = true;
+            if (game.Expander.Header is TextBlock heading) heading.Text = profile.Name;
+            var installed = session.HasRwmlEngine;
+            game.VisibleExtensions.IsEnabled = installed;
+            game.EngineNotice.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+            if (defaultChanged) game.Expander.IsExpanded = isDefault;
             Sections.Children.Add(game.Expander);
-            if (game.Expander.IsExpanded)
-            {
-                game.Local.RefreshInstalled();
-                game.Reference?.RefreshInstalled();
-            }
+            if (game.Expander.IsExpanded) game.VisibleExtensions.RefreshInstalled();
         }
+
+        if (defaultChanged) _globalSection.IsExpanded = false;
+        Sections.Children.Insert(preferred is null ? 0 : 1, _globalSection);
+        if (_globalSection.IsExpanded) _global.RefreshInstalled();
     }
 
     private static CardExpander MakeSection(string title, UIElement content, bool expanded, Action? refresh = null)
@@ -131,5 +144,5 @@ public partial class ExtensionManagerPage : UserControl
     }
 
     private sealed record GameSection(CardExpander Expander, InstalledExtensionsView Local,
-        InstalledExtensionsView? Reference, bool UsesGlobal, string LocalDirectory);
+        InstalledExtensionsView VisibleExtensions, TextBlock EngineNotice, bool UsesGlobal, string LocalDirectory);
 }

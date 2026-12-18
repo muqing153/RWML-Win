@@ -25,6 +25,8 @@ public static class LaunchService
     public const string LaunchPlanOption = "--launch-plan";
     /// <summary>指定游戏目录的选项。</summary>
     public const string GameDirectoryOption = "--game-dir";
+    public const string SteamCommandOption = "--rwml-steam-command";
+    public const string SteamMonitorPrefix = "--rwml-steam-monitor=";
 
     /// <summary>
     /// 去除仅属于包装器的开关，并保证在游戏收到参数前恰好附带一个 <c>--rwml-no-launcher</c>。
@@ -50,6 +52,20 @@ public static class LaunchService
             var argument = values[index];
             if (argument is NoLauncher or ShimFlag or ManagerFlag)
             {
+                continue;
+            }
+
+            if (argument.StartsWith(SteamMonitorPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+
+            if (argument == SteamCommandOption)
+            {
+                if (index + 1 < values.Length)
+                {
+                    var executable = Path.GetFileName(values[index + 1]);
+                    if (executable.Equals(GameLocator.Executable, StringComparison.OrdinalIgnoreCase)
+                        || executable.Equals(GameLocator.MaximumExecutable, StringComparison.OrdinalIgnoreCase))
+                        index++;
+                }
                 continue;
             }
 
@@ -177,17 +193,24 @@ public static class LaunchService
         CancellationToken cancellationToken = default)
     {
         var reservation = GameInstance.Reserve();
-        GameExtensionScope? extensions = null;
+        ExtensionDirectoryOverride? extensions = null;
         try
         {
             var plan = await CreatePlanAsync(gameDirectory, forwarded, progress, cancellationToken);
             await Task.Run(() => GameInstance.CheckExisting(log), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var profile = LauncherSettings.Load().FindGame(plan.WorkingDirectory);
-            extensions = await Task.Run(() => GameExtensionScope.Prepare(plan.WorkingDirectory,
-                plan.ExpectsRwmlStaging && profile?.UseGlobalExtensions == true, cancellationToken), cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Run(() => GameExtensionScope.Recover(plan.WorkingDirectory), cancellationToken);
             var info = BuildStartInfo(plan);
+            var profile = LauncherSettings.Load().FindGame(plan.WorkingDirectory);
+            if (plan.ExpectsRwmlStaging && profile?.UseGlobalExtensions == true)
+            {
+                var directory = LauncherSettings.GlobalExtensionDirectory;
+                var jar = Path.Combine(plan.WorkingDirectory, GameLocator.JarName);
+                extensions = await Task.Run(() => ExtensionDirectoryOverride.Create(jar, directory), cancellationToken);
+                extensions.PrependToClasspath(info.ArgumentList);
+                log?.Invoke("RWML extensions directory: " + directory);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
             log?.Invoke("Launching: " + Describe(info));
             // 互斥体的处置权移交给监视器，随游戏进程退出一起释放。
             return LaunchMonitor.Start(info, log, reservation, plan.ExpectsRwmlStaging, extensions);

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
+using Rwml.Win.Core.Repository;
 using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Services;
 using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
@@ -19,23 +20,162 @@ public partial class SettingsPage : UserControl
     private bool _busy;
     private string _displayedJavaPath = string.Empty;
 
+    private LauncherUpdate.Release? _release;
+    private CancellationTokenSource? _download;
+    private string? _package;
+    private bool _handedOff;
+
     public SettingsPage(LauncherSession session, MainWindow window)
     {
         _session = session;
         _window = window;
         InitializeComponent();
+        _window.Closed += (_, _) =>
+        {
+            if (_handedOff) return;
+            _download?.Cancel();
+            if (_package is not null) LauncherUpdate.DeletePackage(_package);
+        };
         ApplyLabels();
         var settings = LauncherSettings.Load();
         KeepOpenSwitch.IsChecked = settings.KeepLauncherOpen;
         LoadAppearance(settings);
         LoadLanguage();
         RefreshJava();
+        RefreshRepositorySource();
         RefreshWrapper();
     }
 
+    private async void UpdateClick(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            if (_release?.Package is null)
+            {
+                UpdateStatus.Text = Strings.UpdateChecking;
+                ReleaseButton.Visibility = Visibility.Collapsed;
+                _release = await LauncherUpdate.CheckAsync();
+                UpdateStatus.Text = _release is null ? Strings.UpdateUpToDate
+                    : string.Format(_release.Package is null ? Strings.UpdatePackageUnavailable : Strings.UpdateAvailable,
+                        _release.Version);
+                ReleaseButton.Visibility = _release is null ? Visibility.Collapsed : Visibility.Visible;
+                return;
+            }
+
+            if (_package is null)
+            {
+                using var download = new CancellationTokenSource();
+                _download = download;
+                UpdateProgress.Value = 0;
+                UpdateProgress.Maximum = _release.Size;
+                UpdateProgress.Visibility = Visibility.Visible;
+                CancelUpdateButton.Visibility = Visibility.Visible;
+                var progress = new Progress<long>(bytes =>
+                {
+                    if (_download != download) return;
+                    UpdateProgress.Value = bytes;
+                    UpdateStatus.Text = bytes == _release.Size ? Strings.UpdateVerifying
+                        : string.Format(Strings.UpdateDownloading, (double)bytes / _release.Size);
+                });
+                _package = await LauncherUpdate.DownloadAsync(_release, progress, download.Token);
+                if (download.IsCancellationRequested)
+                {
+                    LauncherUpdate.DeletePackage(_package);
+                    _package = null;
+                    UpdateStatus.Text = Strings.UpdateCancelled;
+                    return;
+                }
+            }
+
+            if (_window.GameActive || LauncherUpdate.GameInUse())
+            {
+                UpdateStatus.Text = Strings.UpdateWaitForGame;
+                return;
+            }
+
+            LauncherUpdate.InstallAfterExit(_package, _release);
+            _handedOff = true;
+            Application.Current.Shutdown();
+        }
+        catch (OperationCanceledException) when (_download?.IsCancellationRequested == true)
+        {
+            UpdateStatus.Text = Strings.UpdateCancelled;
+        }
+        catch (Exception failure)
+        {
+            UpdateStatus.Text = string.Format(Strings.UpdateFailed, failure.Message);
+        }
+        finally
+        {
+            _download = null;
+            CancelUpdateButton.Visibility = Visibility.Collapsed;
+            UpdateProgress.Visibility = _package is not null ? Visibility.Visible : Visibility.Collapsed;
+            UpdateButton.Content = _package is not null ? Strings.UpdateInstallAndRestart
+                : _release?.Package is not null ? Strings.UpdateDownloadAndInstall : Strings.CheckLauncherUpdate;
+            UpdateButton.IsEnabled = !_handedOff;
+        }
+    }
+
+    private void CancelUpdateClick(object sender, RoutedEventArgs e) => _download?.Cancel();
+
+    private void ReleaseClick(object sender, RoutedEventArgs e) => Open(_release?.Page ?? LauncherUpdate.ReleasesUrl);
+
     private void ApplyLabels()
     {
+        CurrentVersionText.Text = string.Format(Strings.LauncherCurrentVersion, _session.WrapperVersion);
         LogTitle.Text = Strings.LauncherLog + _session.LogPath;
+    }
+
+    private void RefreshRepositorySource()
+    {
+        var location = _session.Repository.Location;
+        SourceBox.Text = location == new Uri(RepositoryConfig.DefaultIndex)
+            ? RepositoryConfig.OfficialWebsite
+            : location.AbsoluteUri;
+        SourceOverrideHint.Visibility = string.IsNullOrWhiteSpace(
+            Environment.GetEnvironmentVariable(RepositoryConfig.EnvironmentVariable))
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void SaveSourceClick(object sender, RoutedEventArgs e)
+    {
+        var value = SourceBox.Text.Trim();
+        if (value.Length == 0)
+        {
+            SourceStatus.Text = Strings.EnterACatalogAddressFirst;
+            return;
+        }
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            SourceStatus.Text = Strings.TheCatalogAddressMustBeAn;
+            return;
+        }
+
+        SaveRepositorySource(uri == new Uri(RepositoryConfig.OfficialWebsite)
+            ? RepositoryConfig.DefaultIndex : value);
+    }
+
+    private void ResetSourceClick(object sender, RoutedEventArgs e) =>
+        SaveRepositorySource(RepositoryConfig.DefaultIndex, reset: true);
+
+    private void SaveRepositorySource(string index, bool reset = false)
+    {
+        try
+        {
+            _session.UseRepositoryIndex(index);
+            RefreshRepositorySource();
+            SourceStatus.Text = reset && _session.Repository.Location == new Uri(RepositoryConfig.DefaultIndex)
+                ? Strings.TheDefaultCatalogIsInUse
+                : Strings.CatalogAddressSaved;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            SourceStatus.Text = failure.Message;
+        }
     }
 
     private sealed record AppearanceChoice<T>(T Value, string Label);

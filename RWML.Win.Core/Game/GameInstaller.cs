@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using Rwml.Win.Core.Launch;
 
 namespace Rwml.Win.Core.Game;
 
@@ -194,6 +195,37 @@ public static class GameInstaller
         JavaRuntime.RemoveBundled(directory, log);
         return true;
     }
+
+    public static void RestoreOriginalEngine(string directory, Action<string>? log)
+    {
+        using var gameLock = GameInstance.Reserve();
+        GameInstance.CheckExisting(log);
+        if (!HasRwmlEngine(directory)) return;
+
+        var backup = Path.Combine(directory, BackupName);
+        var target = Path.Combine(directory, JarName);
+        var staged = target + ".restore-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.Copy(backup, staged);
+            using (var archive = ZipFile.OpenRead(staged))
+            {
+                if (archive.GetEntry(Marker) is not null
+                    || archive.GetEntry("com/corrodinggames/rts/java/Main.class") is not { Length: > 0 })
+                    throw new InvalidDataException("The backup is not the original game engine.");
+            }
+
+            File.Move(staged, target, overwrite: true);
+            log?.Invoke("Restored the original game-lib.jar.");
+        }
+        finally
+        {
+            SafeDelete(staged);
+        }
+    }
+
+    public static bool HasRwmlEngine(string directory) =>
+        IsRwmlJar(Path.Combine(directory, GameLocator.JarName));
 
     public static bool IsRwmlJar(string path)
     {

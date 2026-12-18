@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using Rwml.Win.Core.Config;
@@ -56,14 +57,14 @@ public partial class LaunchLibraryPage : UserControl
                 }
             }
 
-            card.SetDefaultState(game == defaultGame);
+            card.SetGameHeader(game.Name, game == defaultGame);
             if (LauncherSettings.SameDirectory(expanded, game.Directory)) card.Expand();
             GameCards.Children.Add(card);
         }
 
         UpdateStartAvailability();
         var empty = settings.Games.Count == 0;
-        EmptyAddButton.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        EmptyGamesMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         GameListScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -71,22 +72,58 @@ public partial class LaunchLibraryPage : UserControl
     {
         var content = new StackPanel();
         content.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
-        var remove = new Wpf.Ui.Controls.Button
-        {
-            Content = Strings.RemoveGame,
-            Margin = new Thickness(0, 8, 0, 0),
-        };
-        remove.Click += async (_, _) => await RemoveGameAsync(game.Directory);
-        content.Children.Add(remove);
         GameCards.Children.Add(new Wpf.Ui.Controls.CardExpander
         {
             Header = game.Name,
             Content = content,
+            ContextMenu = CreateGameMenu(game.Directory),
             Margin = new Thickness(0, 0, 0, 8),
         });
     }
 
-    internal async Task RemoveGameAsync(string directory)
+    internal ContextMenu CreateGameMenu(string directory)
+    {
+        var menu = new ContextMenu();
+        var setDefault = new MenuItem { Header = Strings.SetDefaultGame };
+        var rename = new MenuItem { Header = Strings.RenameGame };
+        var remove = new MenuItem { Header = Strings.RemoveGame };
+        setDefault.Click += (_, _) => SetDefaultGame(directory);
+        rename.Click += async (_, _) => await EditGameNameAsync(directory, rename: true);
+        remove.Click += async (_, _) => await RemoveGameAsync(directory);
+        menu.Items.Add(setDefault);
+        menu.Items.Add(rename);
+        menu.Items.Add(remove);
+        menu.Opened += (_, _) =>
+        {
+            var settings = LauncherSettings.Load();
+            var added = settings.FindGame(directory) is not null;
+            setDefault.IsEnabled = added && !LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, directory);
+            rename.IsEnabled = added;
+            remove.IsEnabled = added && _cards.GetValueOrDefault(directory) is not { CanRemove: false };
+        };
+        return menu;
+    }
+
+    private void SetDefaultGame(string directory)
+    {
+        try
+        {
+            var settings = LauncherSettings.Load();
+            if (settings.FindGame(directory) is not { } game
+                || LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, game.Directory))
+                return;
+
+            settings.GameDirectory = game.Directory;
+            settings.Save();
+            ShowGames();
+        }
+        catch (Exception failure)
+        {
+            FluentDialogs.ShowInfo(_window, Strings.CommonError, failure.Message, Strings.CommonClose);
+        }
+    }
+
+    private async Task RemoveGameAsync(string directory)
     {
         if (_cards.GetValueOrDefault(directory) is { CanRemove: false }) return;
         try
@@ -116,34 +153,97 @@ public partial class LaunchLibraryPage : UserControl
         }
     }
 
-    private void AddGameClick(object sender, RoutedEventArgs e)
+    private async void AddGameClick(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.SelectTheRustedWarfareGameFolder };
         if (dialog.ShowDialog(_window) != true) return;
 
+        await EditGameNameAsync(Path.TrimEndingDirectorySeparator(dialog.FolderName), rename: false);
+    }
+
+    private async Task EditGameNameAsync(string directory, bool rename)
+    {
         try
         {
-            var path = Path.TrimEndingDirectorySeparator(dialog.FolderName);
-            if (!GameLocator.IsGameDirectory(path))
-                throw new ArgumentException(Strings.ThisFolderDoesNotContainGame);
-
             var settings = LauncherSettings.Load();
-            if (settings.FindGame(path) is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
+            var game = settings.FindGame(directory);
+            if (rename && game is null) return;
+            if (!rename)
+            {
+                if (game is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
+                VerifyGameDirectory(directory);
+                if (!await ConfirmOriginalEntriesAsync(directory)) return;
+            }
 
-            var folderName = Path.GetFileName(path);
-            var baseName = string.IsNullOrWhiteSpace(folderName) ? GameLocator.FolderName : folderName;
-            var name = baseName;
-            for (var suffix = 2; settings.Games.Any(game =>
-                     game.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); suffix++)
-                name = $"{baseName} ({suffix})";
+            var title = rename ? Strings.RenameGame : Strings.AddGame;
+            var dialog = new GameNameDialog(title, game?.Name ?? Strings.DefaultAddedGameName,
+                name => ValidateGameName(settings, directory, name));
+            if (!await dialog.ShowForWindowAsync(_window)) return;
 
-            settings.Games.Add(new GameProfile(name, path));
+            settings = LauncherSettings.Load();
+            var nameError = ValidateGameName(settings, directory, dialog.GameName);
+            if (nameError is not null) throw new ArgumentException(nameError);
+            game = settings.FindGame(directory);
+            if (rename)
+            {
+                if (game is null || game.Name == dialog.GameName) return;
+                settings.Games[settings.Games.IndexOf(game)] = game with { Name = dialog.GameName };
+            }
+            else
+            {
+                if (game is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
+                VerifyGameDirectory(directory);
+                if (SetupService.ReplacedEntries(directory).Count > 0)
+                    throw new InvalidOperationException(Strings.GameEntryRestoreFailed);
+
+                settings.Games.Add(new GameProfile(dialog.GameName, directory));
+            }
+
             settings.Save();
-            ShowGames(path);
+            ShowGames(rename ? null : directory);
+            _window.RefreshExtensionSections();
         }
         catch (Exception failure)
         {
-            FluentDialogs.ShowInfo(_window, Strings.CommonError, failure.Message, Strings.CommonClose);
+            await FluentDialogs.ShowInfoAsync(_window, Strings.CommonError, failure.Message, Strings.CommonClose);
         }
+    }
+
+    private async Task<bool> ConfirmOriginalEntriesAsync(string directory)
+    {
+        var replaced = SetupService.ReplacedEntries(directory);
+        if (replaced.Count == 0) return true;
+
+        var names = string.Join(Environment.NewLine, replaced.Select(Path.GetFileName));
+        if (!await FluentDialogs.ConfirmAsync(_window, Strings.GameEntryRestoreTitle,
+            string.Format(Strings.GameEntryRestoreConfirmation, names, directory),
+            Strings.GameEntryRestoreContinue, Strings.CommonCancel))
+            return false;
+
+        await SteamEntry.RestoreOriginalAsync(directory, _window.Session.Log);
+        return true;
+    }
+
+    private static string? ValidateGameName(LauncherSettings settings, string directory, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return Strings.GameNameRequired;
+        return settings.Games.Any(game => !LauncherSettings.SameDirectory(game.Directory, directory)
+            && game.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            ? Strings.GameNameDuplicate : null;
+    }
+
+    private static void VerifyGameDirectory(string directory)
+    {
+        GameLocator.VerifyInstallation(directory);
+        foreach (var folder in new[] { "assets", "res" })
+        {
+            var path = Path.Combine(directory, folder);
+            if (!Directory.Exists(path) || !Directory.EnumerateFileSystemEntries(path).Any())
+                throw new InvalidDataException(Strings.ThisFolderDoesNotContainGame + " " + folder + "/");
+        }
+
+        using var jar = ZipFile.OpenRead(Path.Combine(directory, GameLocator.JarName));
+        if (jar.GetEntry("com/corrodinggames/rts/java/Main.class") is not { Length: > 0 })
+            throw new InvalidDataException(Strings.ThisFolderDoesNotContainGame);
     }
 }

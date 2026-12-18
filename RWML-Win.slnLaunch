@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "RWML Win",
+    "Projects": [
+      {
+        "Path": "RWML.Win.Launcher\\RWML.Win.Launcher.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

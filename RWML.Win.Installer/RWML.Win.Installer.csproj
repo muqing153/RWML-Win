@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PayloadRoot>$(MSBuildProjectDirectory)\..\artifacts\installer-payload</PayloadRoot>
+    <PayloadRoot>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'installer-payload'))</PayloadRoot>
     <PayloadPublishDirectory>$(PayloadRoot)\launcher</PayloadPublishDirectory>
     <PayloadZip>$(PayloadRoot)\payload.zip</PayloadZip>
     <PublicOutputDirectory>$(MSBuildProjectDirectory)\..\public</PublicOutputDirectory>
@@ -39,7 +39,8 @@
   <Target Name="BuildPayload"
           BeforeTargets="PrepareForBuild"
           Condition="'$(InnerPublish)' != 'true' And '$(BuildPayloadRequired)' == 'true'">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\scripts\Build-InstallerPayload.ps1&quot; -Repository &quot;$(MSBuildProjectDirectory)\..&quot; -PublishDirectory &quot;$(PayloadPublishDirectory)&quot; -PayloadZip &quot;$(PayloadZip)&quot;" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\RWML.Win.Launcher\RWML.Win.Launcher.csproj&quot; -c Release -r win-x64 --self-contained false -o &quot;$(PayloadPublishDirectory)&quot; -p:DebugType=None" />
+    <ZipDirectory SourceDirectory="$(PayloadPublishDirectory)" DestinationFile="$(PayloadZip)" Overwrite="true" />
   </Target>
 
   <Target Name="IncludePayload" BeforeTargets="PrepareForBuild" Condition="Exists('$(PayloadZip)')">

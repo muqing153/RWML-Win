@@ -41,76 +41,14 @@ RWML-Win 用于集中管理电脑上的多个《铁锈战争》安装。你可�
 
 拓展可按游戏选择本地或全局来源。未安装 RWML 引擎的游戏会显示安装提示，其拓展操作处于禁用状态。移除某个游戏的 RWML 引擎时，启动器会校验并还原 `game-lib.jar.original`，然后停用该游戏的拓展功能。扩展改动在下次启动游戏时生效。
 
-## Steam 游戏入口
+## 文档
 
-在检测为 Steam 安装的游戏卡片中，展开并切换「接管 Steam 游戏入口」。点击「确定」后，启动器会为当前 Steam 账号写入或移除 RWML 启动选项。Steam 正在运行时，启动器会先正常退出 Steam，更新配置后再打开 Steam。写入遇到权限限制时，Windows 会请求管理员授权。
-
-从 RWML-Win 点击「启动游戏」时，已接管的游戏会通过 Steam 拉起。启动器继续显示进度和日志，并提供取消启动与关闭游戏操作。接管通过 Steam 启动选项生效。旧版接管留下的替换入口需要先从备份还原。
-
-## 更新与卸载
-
-打开「设置 → 启动器更新」，点击「检查更新」。启动器会读取 RWML-Win 的最新正式发行版，发现新版时可查看发行说明。正式发行版提供可校验的 `RWML-Win-x64.msi` 时，可以点击「下载并安装」。[RWML-Win 发布页](https://github.com/muqing153/RWML-Win/releases)
-
-下载进度显示在设置页，下载期间可以取消。安装包通过 SHA-256 和数字签名校验后，启动器会退出，由 Windows Installer 在后台静默升级，安装成功后自动打开启动器。游戏运行期间可以先下载，退出游戏后点击「安装并重启」。缺少应用内升级包的版本可以按发布页说明手动安装。要卸载启动器，请在 Windows 的「已安装的应用」中找到 **RWML-Win**。
-
-## 项目组成
-
-| 项目 | 输出 | 说明 |
-| --- | --- | --- |
-| `RWML.Win.Core` | `Rwml.Win.Core.dll` | 游戏定位、引擎安装与还原、扩展依赖与仓库、Java 运行时和进程监控 |
-| `RWML.Win.Launcher` | `RWML.Launcher.exe` | WPF-UI 界面、游戏管理、Steam 接管和启动器更新 |
-
-启动 RWML 游戏时，启动器为子进程设置 `RWML_EXTERNAL_LAUNCHER=1`，并读取标准输出中的 `[rwml:1]` JSON 事件。扩展和引擎加载分别占进度条的 0–60% 和 60–99%，收到 `ready` 后显示 100%。旧版引擎的加载进度通过日志解析。启动参数 `--rwml-no-launcher` 可直接进入游戏，启动进程会保留到游戏退出。
-
-## 目录结构
-
-```text
-RWML-Win/
-├─ Directory.Build.props          公共编译属性与版本号
-├─ RWML.Win.Core/
-│  ├─ Config/                     启动器配置、JVM 参数
-│  ├─ Extensions/                 扩展发现、依赖解析、扩展包导入、状态存储
-│  ├─ Game/                       游戏定位、安装/恢复、payload 校验、Java 运行时
-│  ├─ Launch/                     启动计划、游戏会话与进程监控
-│  ├─ Repository/                 扩展仓库索引、下载与校验
-│  └─ Versions/                   版本号与版本约束
-├─ RWML.Win.Launcher/
-│  ├─ Pages/                      启动、扩展、设置等页面
-│  ├─ Services/                   Steam 接管、日志与启动器更新
-│  └─ Localization/              中英文资源与语言偏好
-└─ scripts/                       安装包构建脚本
-```
-
-## 构建与发布
-
-普通构建使用 Windows 和 `global.json` 指定的 .NET SDK。项目面向 .NET 10，SDK 优先使用可用的 .NET 10 版本，并可回退到更高主版本。
-
-使用 Visual Studio 2026 打开 `RWML-Win.sln`。如需补装 WPF 开发工具，可在 Visual Studio Installer 中导入仓库根目录的 `.vsconfig`。在启动工具栏选择「RWML Win」，按 F5 调试启动器。
-
-如果要直接发布启动器，在 `RWML.Win.Launcher` 项目的「发布」界面选择 `Launcher-win-x64`。配置会生成依赖 .NET 10 x64 桌面运行时的文件夹发布产物，输出到 `artifacts/publish/win-x64/`。
-
-```powershell
-dotnet build RWML-Win.sln
-```
-
-打包脚本使用 WiX 生成启动器 MSI 和安装程序。可以在 Rider 中运行共享配置 **Publish Launcher Installer**，也可以在仓库根目录运行以下命令。
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-Launcher.ps1
-```
-
-首次安装包输出到 `public/RWML.Win.Launcher/RWML-Setup.exe`。要生成应用内升级包，请准备 `signtool.exe` 和代码签名证书，并向打包脚本传入 `-UpdateSigningCertificateThumbprint`。脚本会在 `artifacts/installer/` 下输出已签名的 `RWML-Win-x64.msi`。将该文件上传到版本对应的 RWML-Win GitHub Release，供启动器检测和下载。
-
-## 运行时数据
-
-| 位置 | 内容 |
+| 文档 | 内容 |
 | --- | --- |
-| 启动器运行时目录下的 `launcher.properties` | 游戏列表、默认游戏和启动器偏好（首次运行自动从 `%LOCALAPPDATA%\RWML-Win` 迁移） |
-| 游戏目录下的 `data/` | 游戏启动日志 `rwml-win.log`、JVM 参数和扩展状态 |
-| 游戏目录下的 `extensions/` | 该游戏的本地扩展 |
-| 启动器安装目录下的 `extensions/` | 全局扩展 |
-| 游戏目录下的 `game-lib.jar.original` | 安装 RWML 引擎时保留的原版引擎备份 |
-| 游戏目录下的 `*.exe.rwml-original` | 旧版入口接管留下的原版 EXE 备份 |
+| [更新与卸载](docs/update-and-uninstall.md) | 检查与安装启动器更新、手动安装与卸载 |
+| [运行时数据](docs/runtime-data.md) | 配置文件、日志与备份文件的位置和用途 |
+| [Steam 游戏入口](docs/steam-entry.md) | 接管 Steam 启动选项、通过 Steam 拉起游戏 |
+| [开发指南](docs/development.md) | 项目组成、目录结构、构建与打包 |
 
 ## 链接
 

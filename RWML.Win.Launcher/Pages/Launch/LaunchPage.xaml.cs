@@ -270,8 +270,24 @@ public partial class LaunchPage : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        AlignExpanderChevronToTop();
         RefreshInheritedJava();
         if (!_busy) RefreshAll();
+    }
+
+    /// <summary>
+    /// CardExpander 模板内箭头默认垂直居中于整个 Header，Header 较高时箭头会落到内容中部；
+    /// 此处将其改为顶部对齐，使其与标题行对齐。
+    /// </summary>
+    private void AlignExpanderChevronToTop()
+    {
+        if (GameExpander.Template?.FindName("ExpanderToggleButton", GameExpander)
+            is not System.Windows.Controls.Primitives.ToggleButton toggle)
+            return;
+        if (toggle.Template?.FindName("ChevronGrid", toggle) is not Grid chevron)
+            return;
+        chevron.VerticalAlignment = VerticalAlignment.Top;
+        chevron.Margin = new Thickness(0, 2, 0, 0);
     }
 
     private void GameExpanded(object sender, RoutedEventArgs e)

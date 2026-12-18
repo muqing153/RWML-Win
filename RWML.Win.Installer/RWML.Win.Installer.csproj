@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Rwml.Win.Installer</RootNamespace>
+    <AssemblyName>RWML-Setup</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\RWML.Win.Launcher\Assets\rwml.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PayloadRoot>$(MSBuildProjectDirectory)\..\artifacts\installer-payload</PayloadRoot>
+    <PayloadPublishDirectory>$(PayloadRoot)\launcher</PayloadPublishDirectory>
+    <PayloadZip>$(PayloadRoot)\payload.zip</PayloadZip>
+    <PublicOutputDirectory>$(MSBuildProjectDirectory)\..\public</PublicOutputDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <Resource Include="..\RWML.Win.Launcher\Assets\rwml.ico" Link="Assets\rwml.ico" />
+    <Resource Include="Assets\rwml-256.png" />
+  </ItemGroup>
+
+  <!--
+    一键打包：
+    Release 构建本项目时，先发布 Launcher 并打包为载荷 zip（Debug 下仅在缺失时生成一次），
+    随后把单文件安装器发布到 public\RWML-Setup.exe。
+    InnerPublish 属性用于防止内层 dotnet publish 递归触发这些目标。
+  -->
+  <PropertyGroup>
+    <BuildPayloadRequired>false</BuildPayloadRequired>
+    <BuildPayloadRequired Condition="'$(Configuration)' == 'Release'">true</BuildPayloadRequired>
+    <BuildPayloadRequired Condition="'$(Configuration)' != 'Release' And !Exists('$(PayloadZip)')">true</BuildPayloadRequired>
+  </PropertyGroup>
+
+  <Target Name="BuildPayload"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(InnerPublish)' != 'true' And '$(BuildPayloadRequired)' == 'true'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\scripts\Build-InstallerPayload.ps1&quot; -Repository &quot;$(MSBuildProjectDirectory)\..&quot; -PublishDirectory &quot;$(PayloadPublishDirectory)&quot; -PayloadZip &quot;$(PayloadZip)&quot;" />
+  </Target>
+
+  <Target Name="IncludePayload" BeforeTargets="PrepareForBuild" Condition="Exists('$(PayloadZip)')">
+    <ItemGroup>
+      <EmbeddedResource Include="$(PayloadZip)" LogicalName="Rwml.Win.Installer.Payload" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PublishInstallerToPublic"
+          AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Release' And '$(InnerPublish)' != 'true'">
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release -r win-x64 --self-contained false -p:InnerPublish=true -p:PublishSingleFile=true -p:DebugType=None -o &quot;$(PublicOutputDirectory)&quot;" />
+  </Target>
+</Project>

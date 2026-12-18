@@ -50,23 +50,44 @@ public sealed class LauncherSettings
     public GameProfile? FindGame(string directory) =>
         Games.FirstOrDefault(game => SameDirectory(game.Directory, directory));
 
-    public static string FilePath
+    public static string FilePath => Path.Combine(AppContext.BaseDirectory, "launcher.properties");
+
+    private static string LegacyFilePath
     {
         get
         {
             var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (string.IsNullOrWhiteSpace(root))
             {
-                root = Path.Combine(Path.GetTempPath(), "RWML-Win");
+                root = Path.GetTempPath();
             }
 
             return Path.Combine(root, "RWML-Win", "launcher.properties");
         }
     }
 
+    private static void MigrateLegacyFile()
+    {
+        try
+        {
+            if (File.Exists(FilePath) || !File.Exists(LegacyFilePath))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(DataRoot);
+            File.Copy(LegacyFilePath, FilePath);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            // 迁移失败时使用全新配置，不阻断启动器。
+        }
+    }
+
     public static LauncherSettings Load()
     {
         var result = new LauncherSettings();
+        MigrateLegacyFile();
         try
         {
             if (File.Exists(FilePath))

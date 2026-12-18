@@ -105,7 +105,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-Launcher
 
 | 位置 | 内容 |
 | --- | --- |
-| `%LOCALAPPDATA%\RWML-Win\launcher.properties` | 游戏列表、默认游戏和启动器偏好 |
+| 启动器运行时目录下的 `launcher.properties` | 游戏列表、默认游戏和启动器偏好（首次运行自动从 `%LOCALAPPDATA%\RWML-Win` 迁移） |
 | 游戏目录下的 `data/` | 游戏启动日志 `rwml-win.log`、JVM 参数和扩展状态 |
 | 游戏目录下的 `extensions/` | 该游戏的本地扩展 |
 | 启动器安装目录下的 `extensions/` | 全局扩展 |

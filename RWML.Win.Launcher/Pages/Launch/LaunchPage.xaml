@@ -50,7 +50,7 @@
 
                     </StackPanel>
                     <ui:Button x:Name="StartButton" Grid.Column="1" Content="{x:Static loc:Strings.LauncherStart}"
-                               Appearance="Primary" Height="40" MinWidth="148" Padding="16,0"
+                               Appearance="Primary" Height="36" MinWidth="96" Padding="16,0"
                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,0,8,0"
                                Click="StartClick" />
                     <TextBlock x:Name="StartHint" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" TextWrapping="Wrap">

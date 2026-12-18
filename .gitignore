@@ -41,7 +41,8 @@ logs/
 .security/
 .codex/
 .dotnet/
-scripts/
+/scripts/*
+!/scripts/Publish-Launcher.ps1
 
 # ── 临时文件 ──
 tmp/

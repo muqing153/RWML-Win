@@ -1,0 +1,42 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="RWML-Win" Manufacturer="$(Manufacturer)" Version="$(ProductVersion)"
+           Scope="perMachine" Language="0" Codepage="65001"
+           UpgradeCode="{8D0F8299-7757-4872-951F-FB367BE8AA15}">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="CREATE_DESKTOP_SHORTCUT" Secure="yes" />
+    <Property Id="ARPPRODUCTICON" Value="RWML.Launcher.exe" />
+    <Icon Id="RWML.Launcher.exe" SourceFile="../../RWML.Win.Launcher/Assets/rwml.ico" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="RWML Win">
+        <Component Id="LauncherExe" Guid="{8F04E7AA-9B85-5143-94ED-ED9E5DAB9B45}">
+          <File Id="LauncherExe" Source="!(bindpath.launcher)\RWML.Launcher.exe" KeyPath="yes" />
+          <Shortcut Id="StartMenuLauncher" Directory="ProgramMenuFolder" Name="RWML-Win"
+                    Icon="RWML.Launcher.exe" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="LauncherDesktopShortcut" Guid="{DD965B0C-5D64-4CAA-95F1-96CC1DF3F478}">
+        <Shortcut Id="DesktopLauncher" Name="RWML-Win" Icon="RWML.Launcher.exe"
+                  WorkingDirectory="INSTALLFOLDER" Target="[INSTALLFOLDER]RWML.Launcher.exe" />
+        <RegistryValue Root="HKCU" Key="Software\RWPP Team\RWML Launcher"
+                       Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Launcher" Title="RWML-Win">
+      <ComponentRef Id="LauncherExe" Primary="yes" />
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.launcher)\**">
+        <Exclude Files="!(bindpath.launcher)\RWML.Launcher.exe" />
+      </Files>
+      <Feature Id="DesktopShortcut" Title="Desktop shortcut" Level="0">
+        <Level Condition="CREATE_DESKTOP_SHORTCUT = 1" Value="1" />
+        <ComponentRef Id="LauncherDesktopShortcut" />
+      </Feature>
+    </Feature>
+  </Package>
+</Wix>

@@ -93,7 +93,7 @@ RWML-Win/
 dotnet build RWML-Win.sln
 ```
 
-打包脚本需要 `installer/Launcher/Launcher.wixproj` 和 `installer/Bundle/Bundle.wixproj`。此工作区缺少这两个 WiX 工程，生成安装包前需要补齐。工程齐备后，可以在 Rider 中运行共享配置 **Publish Launcher Installer**，也可以在仓库根目录运行以下命令。
+打包脚本使用 WiX 生成启动器 MSI 和安装程序。可以在 Rider 中运行共享配置 **Publish Launcher Installer**，也可以在仓库根目录运行以下命令。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-Launcher.ps1

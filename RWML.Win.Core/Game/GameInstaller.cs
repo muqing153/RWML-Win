@@ -198,8 +198,8 @@ public static class GameInstaller
 
     public static void RestoreOriginalEngine(string directory, Action<string>? log)
     {
-        using var gameLock = GameInstance.Reserve();
-        GameInstance.CheckExisting(log);
+        using var gameLock = GameInstance.Reserve(directory);
+        GameInstance.CheckExisting(directory, log);
         if (!HasRwmlEngine(directory)) return;
 
         var backup = Path.Combine(directory, BackupName);

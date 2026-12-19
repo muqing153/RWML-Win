@@ -110,8 +110,8 @@ public static class SetupService
         if (!GameLocator.IsGameDirectory(directory))
             throw new InvalidOperationException("The selected directory is not a Rusted Warfare installation.");
 
-        using var gameLock = GameInstance.Reserve();
-        GameInstance.CheckExisting(log);
+        using var gameLock = GameInstance.Reserve(directory);
+        GameInstance.CheckExisting(directory, log);
 
         var targets = ReplacedEntries(directory);
         foreach (var target in targets)

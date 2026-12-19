@@ -190,9 +190,13 @@ internal static class LauncherUpdate
                 throw 'Invalid package hash or Authenticode signature.'
             }
             if (!$install) { exit 0 }
+            $exclusive = $false
+            $update = [Threading.Mutex]::new($false, 'Local\RWML.Win.GameUpdate.v1', [ref]$exclusive)
             $available = $false
-            $game = [Threading.Mutex]::new($false, 'Local\RWML.Win.Game.v1', [ref]$available)
+            $game = $null
             try {
+                if (!$exclusive) { throw 'RWML-Win is already being updated.' }
+                $game = [Threading.Mutex]::new($false, 'Local\RWML.Win.Game.v1', [ref]$available)
                 if (!$available) { throw 'A game is running.' }
                 $installer = Join-Path ([Environment]::SystemDirectory) 'msiexec.exe'
                 $arguments = '/i "{0}" /quiet /norestart /l*v "{1}"' -f $package, $log
@@ -203,7 +207,10 @@ internal static class LauncherUpdate
                 if ([version](($installed -split '[+-]')[0]) -lt $expectedVersion) {
                     throw 'The launcher version did not change at the original installation path.'
                 }
-            } finally { $game.Dispose() }
+            } finally {
+                if ($game) { $game.Dispose() }
+                $update.Dispose()
+            }
         } catch {
             if (!$install) { exit 1 }
             $failure = $_.Exception.Message

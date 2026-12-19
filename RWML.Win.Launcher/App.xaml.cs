@@ -132,6 +132,8 @@ public partial class App : Application
                 && !e.Args.Contains(LaunchService.ManagerFlag, StringComparer.OrdinalIgnoreCase);
             var monitorArgument = e.Args.FirstOrDefault(argument =>
                 argument.StartsWith(LaunchService.SteamMonitorPrefix, StringComparison.OrdinalIgnoreCase));
+            var steamPlay = steamSession && monitorArgument is null
+                && e.Args.Contains(LaunchService.SteamCommandOption, StringComparer.OrdinalIgnoreCase);
             Guid? monitorId = null;
             if (monitorArgument is not null)
             {
@@ -142,14 +144,14 @@ public partial class App : Application
                 }
                 monitorId = steamMonitorId;
             }
-            else if (!AcquireInstance(steamSession))
+            else if (!steamPlay && !AcquireInstance(steamSession))
             {
                 Shutdown(0);
                 return;
             }
             _session = LauncherSession.Create(e.Args);
 
-            if (_session.NoLauncherMode || monitorId is not null)
+            if (monitorId is not null || (_session.NoLauncherMode && !steamPlay))
             {
                 // --rwml-no-launcher: start the game without the WPF window. Explicit shutdown mode
                 // keeps this window-less process alive until the game exits, preserving the Steam
@@ -159,13 +161,11 @@ public partial class App : Application
                 return;
             }
 
-            // Steam starts the wrapper as the game executable. Always show the launcher page
-            // first so the user reviews extensions and starts the game explicitly; after staging
-            // completes the window hides and this process stays alive for the Steam session.
-            var window = new MainWindow(_session);
+            // A direct Steam Play request keeps its launcher process alive until the game exits.
+            var window = new MainWindow(_session, steamPlay);
             MainWindow = window;
             window.Show();
-            _listener = ThreadPool.RegisterWaitForSingleObject(_activation!, (_, _) =>
+            _listener = _activation is null ? null : ThreadPool.RegisterWaitForSingleObject(_activation, (_, _) =>
                 Dispatcher.BeginInvoke(() =>
                 {
                     if (Dispatcher.HasShutdownStarted) return;
@@ -174,6 +174,7 @@ public partial class App : Application
                     window.Activate();
                 }), null, Timeout.Infinite, false);
 
+            if (steamPlay) await window.StartSteamGameAsync();
             if (_session.StartupArchives.Length > 0)
             {
                 await window.ImportExtensionArchivesAsync(_session.StartupArchives);

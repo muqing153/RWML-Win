@@ -97,7 +97,7 @@ public sealed class LaunchMonitor : ILaunchMonitor
     /// <param name="log">可选日志回调，用于输出诊断信息。</param>
     /// <param name="reservation">游戏实例互斥体，随进程退出一起释放。</param>
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
-    private LaunchMonitor(Process process, Action<string>? log, Mutex? reservation, bool expectsRwmlStaging,
+    private LaunchMonitor(Process process, Action<string>? log, IDisposable? reservation, bool expectsRwmlStaging,
         IDisposable? extensions)
     {
         _process = process;
@@ -157,7 +157,7 @@ public sealed class LaunchMonitor : ILaunchMonitor
     /// <param name="reservation">可选的游戏实例互斥体。</param>
     /// <param name="expectsRwmlStaging">引擎是否会报告 RWML 扩展加载进度。</param>
     /// <returns>已开始读取输出的监视器实例。</returns>
-    public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, Mutex? reservation = null,
+    public static LaunchMonitor Start(ProcessStartInfo info, Action<string>? log = null, IDisposable? reservation = null,
         bool expectsRwmlStaging = true, IDisposable? extensions = null)
     {
         info.RedirectStandardOutput = true;

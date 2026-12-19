@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using Rwml.Win.Core.Game;
 
 namespace Rwml.Win.Core.Launch;
@@ -9,17 +12,54 @@ public sealed class GameAlreadyRunningException() : InvalidOperationException("R
 
 internal static class GameInstance
 {
+    private const string ActiveGames = @"Local\RWML.Win.Game.v1";
+    private const string Updating = @"Local\RWML.Win.GameUpdate.v1";
+
     // Use handle lifetime, not thread ownership. Preparation and exit run on different threads.
-    public static Mutex Reserve()
+    public static IDisposable Reserve(string directory)
     {
-        var handle = new Mutex(false, @"Local\RWML.Win.Game.v1", out var created);
-        if (created) return handle;
-        handle.Dispose();
-        throw new GameAlreadyRunningException();
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Normalize(directory).ToUpperInvariant())));
+        var game = new Mutex(false, ActiveGames + "." + key, out var created);
+        if (!created)
+        {
+            game.Dispose();
+            throw new GameAlreadyRunningException();
+        }
+
+        Mutex? active = null;
+        try
+        {
+            // All active directories share this presence marker for installer and updater checks.
+            active = new Mutex(false, ActiveGames);
+            if (Mutex.TryOpenExisting(Updating, out var update))
+            {
+                update.Dispose();
+                throw new InvalidOperationException("RWML-Win is being updated.");
+            }
+            return new Reservation(game, active);
+        }
+        catch
+        {
+            active?.Dispose();
+            game.Dispose();
+            throw;
+        }
     }
 
-    public static void CheckExisting(Action<string>? log)
+    private sealed class Reservation(Mutex game, Mutex active) : IDisposable
     {
+        public void Dispose()
+        {
+            game.Dispose();
+            active.Dispose();
+        }
+    }
+
+    private static string Normalize(string directory) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+
+    public static void CheckExisting(string directory, Action<string>? log)
+    {
+        directory = Normalize(directory);
         using var current = Process.GetCurrentProcess();
         foreach (var name in new[] { "Rusted Warfare", "Rusted Warfare - 64",
                      "Rusted Warfare.exe", "Rusted Warfare - 64.exe",
@@ -32,7 +72,9 @@ internal static class GameInstance
                     try
                     {
                         if (process.Id == current.Id || process.SessionId != current.SessionId) continue;
-                        if (!SetupService.IsWrapper(process.MainModule?.FileName))
+                        var executable = process.MainModule?.FileName;
+                        if (executable is not null && !SetupService.IsWrapper(executable)
+                            && Path.GetDirectoryName(executable)?.Equals(directory, StringComparison.OrdinalIgnoreCase) == true)
                             throw new GameAlreadyRunningException();
                     }
                     catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
@@ -55,7 +97,7 @@ internal static class GameInstance
             {
                 using (item)
                 {
-                    if (item["CommandLine"] is string command && IsGameCommand(command))
+                    if (item["CommandLine"] is string command && IsGameCommand(command, directory))
                         throw new GameAlreadyRunningException();
                 }
             }
@@ -63,31 +105,37 @@ internal static class GameInstance
         catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException)
         {
             log?.Invoke("External Java process check unavailable: " + ex.Message);
-            foreach (var name in new[] { "java", "javaw" })
-            {
-                foreach (var process in Process.GetProcessesByName(name))
-                {
-                    using (process)
-                    {
-                        try
-                        {
-                            if (process.SessionId == current.SessionId &&
-                                process.MainWindowTitle.StartsWith("Rusted Warfare", StringComparison.OrdinalIgnoreCase))
-                                throw new GameAlreadyRunningException();
-                        }
-                        catch (InvalidOperationException failure) when (failure is not GameAlreadyRunningException)
-                        {
-                            // Exited during enumeration.
-                        }
-                    }
-                }
-            }
         }
     }
 
-    internal static bool IsGameCommand(string command) =>
-        command.Split([' ', '\t', '"'], StringSplitOptions.RemoveEmptyEntries)
-            .Any(token => token is "com.corrodinggames.rts.java.Main" or "com.corrodinggames.rts.java.MainLauncher")
-        || (command.Contains(" -jar ", StringComparison.OrdinalIgnoreCase)
-            && command.Contains("game-lib.jar", StringComparison.OrdinalIgnoreCase));
+    internal static bool IsGameCommand(string command, string directory)
+    {
+        var arguments = Regex.Matches(command, """(?:[^\s"]|"[^"]*")+""")
+            .Select(match => match.Value.Replace("\"", "")).ToArray();
+        var gameJar = Path.Combine(Normalize(directory), GameLocator.JarName);
+        for (var index = 1; index + 1 < arguments.Length; index++)
+        {
+            var option = arguments[index];
+            var value = arguments[index + 1];
+            if (option == "-jar")
+                return MatchesJar(value, gameJar);
+            if (option is "-cp" or "-classpath" or "--class-path"
+                && arguments.Skip(index + 2).Any(argument =>
+                    argument is "com.corrodinggames.rts.java.Main" or "com.corrodinggames.rts.java.MainLauncher"))
+                return value.Split(Path.PathSeparator).Any(path => MatchesJar(path, gameJar));
+        }
+        return false;
+    }
+
+    private static bool MatchesJar(string path, string gameJar)
+    {
+        try
+        {
+            return Path.IsPathFullyQualified(path) && Path.GetFullPath(path).Equals(gameJar, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 }

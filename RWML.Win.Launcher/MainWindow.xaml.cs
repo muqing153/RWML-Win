@@ -28,9 +28,10 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     private DispatcherOperation? _appearanceUpdate;
     private (ApplicationTheme Theme, WindowBackdropType Backdrop, Color Accent)? _appliedAppearance;
 
-    public MainWindow(LauncherSession session)
+    public MainWindow(LauncherSession session, bool steamPlay = false)
     {
         _session = session;
+        SteamPlay = steamPlay;
         _languagePreference = session.LanguagePreference;
         InitializeComponent();
         WindowChrome.ContentTemplate = (DataTemplate)FindResource("WindowTitleBarTemplate");
@@ -42,6 +43,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     }
 
     public LauncherSession Session => _session;
+    internal bool SteamPlay { get; }
 
     internal void ApplyAppearance(LauncherSettings settings)
     {
@@ -186,6 +188,9 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     }
 
     public void Navigate(string key) => RootNavigation.Navigate(key);
+
+    internal Task StartSteamGameAsync() =>
+        ((LaunchLibraryPage)_pages["launch"]).StartSteamGameAsync(_session.GameDirectory);
 
     private string[] GetExtensionArchives(DragEventArgs e)
     {

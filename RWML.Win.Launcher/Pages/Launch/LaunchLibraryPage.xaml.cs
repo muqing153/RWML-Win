@@ -13,17 +13,29 @@ namespace Rwml.Win.Launcher.Pages.Launch;
 public partial class LaunchLibraryPage : UserControl
 {
     private readonly MainWindow _window;
+    private readonly LauncherSession _session;
     private readonly Dictionary<string, LaunchPage> _cards = new(StringComparer.OrdinalIgnoreCase);
 
     public LaunchLibraryPage(LauncherSession session, MainWindow window)
     {
         _window = window;
+        _session = session;
         InitializeComponent();
         ShowGames(session.SessionMode ? session.GameDirectory : LauncherSettings.Load().DefaultGame?.Directory);
     }
 
     internal bool IsActive => _cards.Values.Any(card => card.IsActive);
     internal bool IsRunning => _cards.Values.Any(card => card.IsRunning);
+
+    internal bool HasOtherActiveGame(LaunchPage current) =>
+        _cards.Values.Any(card => card != current && card.IsActive);
+
+    internal Task StartSteamGameAsync(string directory)
+    {
+        var card = _cards.Values.FirstOrDefault(card => LauncherSettings.SameDirectory(card.GameDirectory, directory))
+            ?? throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
+        return card.StartGameAsync();
+    }
 
     internal void UpdateStartAvailability()
     {
@@ -35,7 +47,12 @@ public partial class LaunchLibraryPage : UserControl
         var settings = LauncherSettings.Load();
         var defaultGame = settings.DefaultGame;
         GameCards.Children.Clear();
-        foreach (var game in settings.OrderedGames())
+        var games = settings.OrderedGames();
+        if (_window.SteamPlay)
+            games = [settings.FindGame(_session.GameDirectory) ?? new GameProfile(GameLocator.FolderName, _session.GameDirectory)];
+        else if (_session.SessionMode && _session.HasGame && settings.FindGame(_session.GameDirectory) is null)
+            games = games.Prepend(new GameProfile(GameLocator.FolderName, _session.GameDirectory));
+        foreach (var game in games)
         {
             if (!GameLocator.IsGameDirectory(game.Directory))
             {
@@ -63,7 +80,7 @@ public partial class LaunchLibraryPage : UserControl
         }
 
         UpdateStartAvailability();
-        var empty = settings.Games.Count == 0;
+        var empty = GameCards.Children.Count == 0;
         EmptyGamesMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         GameListScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
     }

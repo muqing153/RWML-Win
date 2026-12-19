@@ -192,12 +192,12 @@ public static class LaunchService
         Action<string>? log = null, IProgress<JavaProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var reservation = GameInstance.Reserve();
+        var reservation = GameInstance.Reserve(gameDirectory);
         ExtensionDirectoryOverride? extensions = null;
         try
         {
             var plan = await CreatePlanAsync(gameDirectory, forwarded, progress, cancellationToken);
-            await Task.Run(() => GameInstance.CheckExisting(log), cancellationToken);
+            await Task.Run(() => GameInstance.CheckExisting(plan.WorkingDirectory, log), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             await Task.Run(() => GameExtensionScope.Recover(plan.WorkingDirectory), cancellationToken);
             var info = BuildStartInfo(plan);

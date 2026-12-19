@@ -29,6 +29,8 @@ public partial class LaunchPage : UserControl
     private SteamLaunchOptionsState _steamOptionsState;
     internal bool IsActive => _busy || _changingSteamEntry || _changingEngine;
     internal bool CanRemove => !IsActive;
+    internal string GameDirectory => _session.GameDirectory;
+    private bool _finishedSteamLaunch;
     private string _displayedJavaPath = string.Empty;
     internal bool IsRunning { get; private set; }
     private ILaunchMonitor? _activeLaunch;
@@ -175,7 +177,7 @@ public partial class LaunchPage : UserControl
 
     private void ChangeGameJarClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || _owner.IsActive) return;
+        if (sender is not Button button || IsActive) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         var latest = new MenuItem { Header = Strings.InstallLatestGameJar };
         var local = new MenuItem { Header = Strings.ChooseLocalGameJar };
@@ -202,7 +204,7 @@ public partial class LaunchPage : UserControl
 
     private async void RemoveEngineClick(object sender, RoutedEventArgs e)
     {
-        if (_owner.IsActive || !_session.HasRwmlEngine) return;
+        if (IsActive || !_session.HasRwmlEngine) return;
         if (!await FluentDialogs.ConfirmAsync(_window, Strings.RemoveRwmlEngine, Strings.RemoveRwmlEngineConfirm,
             Strings.RemoveRwmlEngine, Strings.CommonCancel, danger: true))
             return;
@@ -216,7 +218,7 @@ public partial class LaunchPage : UserControl
 
     private async Task ChangeEngineAsync(Func<Task<string>> change)
     {
-        if (_owner.IsActive) return;
+        if (IsActive) return;
         _changingEngine = true;
         _owner.UpdateStartAvailability();
         ShowCardInfo(EngineInfo, InfoBarSeverity.Informational, Strings.GameJarWorking);
@@ -307,7 +309,7 @@ public partial class LaunchPage : UserControl
 
     internal void UpdateStartAvailability()
     {
-        var available = !_owner.IsActive;
+        var available = !IsActive;
         if (!_busy)
             StartButton.IsEnabled = available && _session.HasGameExecutable;
         var hasEngine = _session.HasRwmlEngine;
@@ -431,7 +433,7 @@ public partial class LaunchPage : UserControl
 
     private async void SteamEntryClick(object sender, RoutedEventArgs e)
     {
-        if (_owner.IsActive || _session.SessionMode) return;
+        if (IsActive || _session.SessionMode) return;
 
         var enable = SteamEntrySwitch.IsChecked == true;
         _changingSteamEntry = true;
@@ -580,16 +582,23 @@ public partial class LaunchPage : UserControl
             return;
         }
 
-        if (_owner.IsActive) return;
+        await StartGameAsync();
+    }
+
+    internal async Task StartGameAsync()
+    {
+        if (IsActive) return;
         _session.ActivateEngineVersion();
         Expand();
         if (!await CanStartGameAsync()) return;
-        if (_owner.IsActive) return;
+        if (IsActive) return;
+        _session.ActivateEngineVersion();
 
         var steamClient = !_session.SessionMode ? GameLocator.SteamClientForGame(_session.GameDirectory) : null;
         if (steamClient is not null && ReadSteamOptions(steamClient) != SteamLaunchOptionsState.Configured)
             steamClient = null;
         await RunGameAsync(steamClient);
+        if (_window.SteamPlay && _finishedSteamLaunch) _window.Close();
     }
 
     private async Task ConfirmCloseGameAsync()
@@ -662,6 +671,7 @@ public partial class LaunchPage : UserControl
         using var preparation = new CancellationTokenSource();
         _preparation = preparation;
         _busy = true;
+        _finishedSteamLaunch = false;
         _owner.UpdateStartAvailability();
         _cancelled = false;
         _forceCloseRequested = false;
@@ -731,6 +741,7 @@ public partial class LaunchPage : UserControl
             if (_cancelled)
             {
                 await monitor.Completion;
+                _finishedSteamLaunch = true;
                 UpdateLog(monitor.RecentLog);
                 LoadingPanel.Visibility = Visibility.Collapsed;
                 StartHint.Text = Strings.LaunchCancelled;
@@ -759,7 +770,7 @@ public partial class LaunchPage : UserControl
             LoadingPanel.Visibility = Visibility.Collapsed;
             StartButton.IsEnabled = true;
             StartButton.Content = Strings.CloseGame;
-            if (!keepOpen) _window.Hide();
+            if (!keepOpen && !_owner.HasOtherActiveGame(this)) _window.Hide();
 
             var exitCode = await monitor.Completion;
             IsRunning = false;
@@ -772,6 +783,7 @@ public partial class LaunchPage : UserControl
                 ShowLaunchFailure(string.Format(Strings.GameExitCode, exitCode));
                 return;
             }
+            _finishedSteamLaunch = true;
             if (!_window.IsVisible) _window.Show();
 
             ApplyLabels();

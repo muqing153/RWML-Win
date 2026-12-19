@@ -8,24 +8,7 @@
             <TextBlock x:Name="PageTitle" Text="{x:Static loc:Strings.Settings}" Style="{StaticResource PageTitle}" />
             <TextBlock x:Name="PageSubtitle" Text="{x:Static loc:Strings.LauncherPreferencesRuntimeAndPaths}" Style="{StaticResource BodySecondary}" Margin="0,8,0,24" />
 
-            <Border Style="{StaticResource Card}" Margin="{StaticResource SectionBottomSpacing}">
-                <StackPanel>
-                    <TextBlock Text="{x:Static loc:Strings.LauncherUpdateTitle}" Style="{StaticResource SectionTitle}" />
-                    <TextBlock x:Name="CurrentVersionText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                    <ProgressBar x:Name="UpdateProgress" Height="6" Margin="0,10,0,0" Visibility="Collapsed"
-                                 AutomationProperties.Name="{x:Static loc:Strings.LauncherUpdateTitle}" />
-                    <WrapPanel Margin="0,8,0,0">
-                        <ui:Button x:Name="UpdateButton" Content="{x:Static loc:Strings.CheckLauncherUpdate}"
-                                   Click="UpdateClick" Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" />
-                        <ui:Button x:Name="CancelUpdateButton" Content="{x:Static loc:Strings.CommonCancel}" Click="CancelUpdateClick"
-                                   Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" Visibility="Collapsed" />
-                        <ui:Button x:Name="ReleaseButton" Content="{x:Static loc:Strings.UpdateReleasePage}" Click="ReleaseClick"
-                                   Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" Visibility="Collapsed" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-
+          
             <Border Style="{StaticResource Card}" Margin="{StaticResource SectionBottomSpacing}">
                 <StackPanel>
                     <TextBlock Text="{x:Static loc:Strings.AppearanceTitle}" Style="{StaticResource SectionTitle}" />
@@ -121,6 +104,7 @@
                     </TextBlock>
                 </StackPanel>
             </Border>
+     
 
             <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                 <StackPanel>
@@ -132,6 +116,23 @@
                         <ui:Button x:Name="ClearLogButton" Content="{x:Static loc:Strings.ClearLog}" Margin="8,0,0,0" Padding="{StaticResource ControlPadding}"
                                 Click="ClearLogClick" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static loc:Strings.LauncherUpdateTitle}" Style="{StaticResource SectionTitle}" />
+                    <TextBlock x:Name="CurrentVersionText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <ProgressBar x:Name="UpdateProgress" Height="6" Margin="0,10,0,0" Visibility="Collapsed"
+                       AutomationProperties.Name="{x:Static loc:Strings.LauncherUpdateTitle}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <ui:Button x:Name="UpdateButton" Content="{x:Static loc:Strings.CheckLauncherUpdate}"
+                         Click="UpdateClick" Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" />
+                        <ui:Button x:Name="CancelUpdateButton" Content="{x:Static loc:Strings.CommonCancel}" Click="CancelUpdateClick"
+                         Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" Visibility="Collapsed" />
+                        <ui:Button x:Name="ReleaseButton" Content="{x:Static loc:Strings.UpdateReleasePage}" Click="ReleaseClick"
+                         Padding="{StaticResource ControlPadding}" Margin="0,0,8,4" Visibility="Collapsed" />
+                    </WrapPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

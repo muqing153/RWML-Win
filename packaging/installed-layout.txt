@@ -1,0 +1,1 @@
+RWML-Win uses per-user data directories when installed by Setup.

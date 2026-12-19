@@ -21,7 +21,7 @@ RWML-Win 用于集中管理电脑上的多个《铁锈战争》安装。你可�
 
 ## 快速开始
 
-1. 在 Windows x64 上运行发布页提供的安装包，安装后从开始菜单打开 **RWML-Win**。启动器需要 x64 .NET 10 Desktop Runtime。请按对应版本的发行说明选择安装包。[RWML-Win 发布页](https://github.com/muqing153/RWML-Win/releases)
+1. 在 64 位 Windows 10 或 11 上下载并运行 `RWML-Win-Setup-x64.exe`，同意 Windows 的管理员授权提示。默认安装到 `C:\Program Files\RWML-Win`，可以在向导中修改。如果缺少 x64 .NET 10 桌面运行时，向导会联网从微软下载、校验并安装。完成后从开始菜单打开 **RWML-Win**。[RWML-Win 发布页](https://github.com/muqing153/RWML-Win/releases)
 2. 在「启动游戏」页点击「自动检测添加游戏」，从检测结果选择要添加的安装。也可以点击「添加游戏」手动选择游戏目录。若检测到入口 EXE 曾被旧版 RWML 替换，需要先从备份还原原版入口。
 3. 在游戏卡片的右键菜单中选择「设为默认游戏」。拖入扩展包时，启动器会将默认游戏作为导入目标。
 4. 如果要使用扩展，展开对应游戏卡片，点击「安装/更新RWML引擎」，选择安装最新引擎或导入本地 `game-lib.jar`。引擎安装按游戏目录生效。[RWML 引擎发行版](https://github.com/RWPP-Team/RWML/releases)
@@ -41,11 +41,21 @@ RWML-Win 用于集中管理电脑上的多个《铁锈战争》安装。你可�
 
 拓展可按游戏选择本地或全局来源。未安装 RWML 引擎的游戏会显示安装提示，其拓展操作处于禁用状态。移除某个游戏的 RWML 引擎时，启动器会校验并还原 `game-lib.jar.original`，然后停用该游戏的拓展功能。扩展改动在下次启动游戏时生效。
 
+## 从源码生成安装包
+
+在装有 .NET SDK 和 Inno Setup 6.7 或更高版本的 Windows 上，从仓库根目录运行：
+
+```powershell
+.\packaging\Build-Installer.ps1
+```
+
+生成的安装包位于 `public\RWML-Win-Setup-x64.exe`。[开发指南](docs/development.md#打包安装程序)
+
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [更新与卸载](docs/update-and-uninstall.md) | 检查与安装启动器更新、手动安装与卸载 |
+| [安装、更新与卸载](docs/update-and-uninstall.md) | 安装步骤、旧版迁移与卸载 |
 | [运行时数据](docs/runtime-data.md) | 配置文件、日志与备份文件的位置和用途 |
 | [Steam 游戏入口](docs/steam-entry.md) | 接管 Steam 启动选项、通过 Steam 拉起游戏 |
 | [开发指南](docs/development.md) | 项目组成、目录结构、构建与打包 |

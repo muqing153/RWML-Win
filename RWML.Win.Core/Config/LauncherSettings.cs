@@ -15,6 +15,7 @@ public enum LauncherBackdrop { Auto, Mica, Acrylic, MicaAlt, Solid }
 public sealed class LauncherSettings
 {
     private const string Key = "gameDirectory";
+    private static readonly bool IsInstalled = File.Exists(Path.Combine(AppContext.BaseDirectory, "installed-layout.txt"));
 
     public bool KeepLauncherOpen { get; set; }
 
@@ -27,12 +28,12 @@ public sealed class LauncherSettings
     public List<GameProfile> Games { get; private set; } = [];
     public string? GlobalJavaHome { get; set; }
 
-    public static string DataRoot => Path.GetDirectoryName(FilePath)!;
+    public static string DataRoot => IsInstalled ? UserDataRoot : AppContext.BaseDirectory;
     public const string GlobalExtensionDirectoryKey = "Rwml.Win.GlobalExtensionDirectory";
 
     public static string GlobalExtensionDirectory =>
         AppContext.GetData(GlobalExtensionDirectoryKey) as string
-        ?? Path.Combine(AppContext.BaseDirectory, "extensions");
+        ?? Path.Combine(DataRoot, "extensions");
 
     public static bool SameDirectory(string? first, string? second) =>
         first is not null && second is not null && string.Equals(
@@ -50,9 +51,9 @@ public sealed class LauncherSettings
     public GameProfile? FindGame(string directory) =>
         Games.FirstOrDefault(game => SameDirectory(game.Directory, directory));
 
-    public static string FilePath => Path.Combine(AppContext.BaseDirectory, "launcher.properties");
+    public static string FilePath => Path.Combine(DataRoot, "launcher.properties");
 
-    private static string LegacyFilePath
+    private static string LocalAppDataRoot
     {
         get
         {
@@ -62,21 +63,31 @@ public sealed class LauncherSettings
                 root = Path.GetTempPath();
             }
 
-            return Path.Combine(root, "RWML-Win", "launcher.properties");
+            return root;
         }
     }
+
+    private static string UserDataRoot => Path.Combine(LocalAppDataRoot, "RWML-Win");
 
     private static void MigrateLegacyFile()
     {
         try
         {
-            if (File.Exists(FilePath) || !File.Exists(LegacyFilePath))
+            if (File.Exists(FilePath))
+            {
+                return;
+            }
+
+            var oldFile = IsInstalled
+                ? Path.Combine(LocalAppDataRoot, "Programs", "RWML-Win", "launcher.properties")
+                : Path.Combine(UserDataRoot, "launcher.properties");
+            if (!File.Exists(oldFile))
             {
                 return;
             }
 
             Directory.CreateDirectory(DataRoot);
-            File.Copy(LegacyFilePath, FilePath);
+            File.Copy(oldFile, FilePath);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {

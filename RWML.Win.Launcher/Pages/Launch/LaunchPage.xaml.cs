@@ -19,7 +19,8 @@ public partial class LaunchPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
-    private readonly ExtensionLoadHistory _history;
+    private readonly ExtensionLoadHistory? _history;
+    private readonly string? _rwxDirectory;
     private readonly LaunchLibraryPage _owner;
     private bool _updatingExtensionSource;
     private bool _changingEngine;
@@ -29,7 +30,8 @@ public partial class LaunchPage : UserControl
     private SteamLaunchOptionsState _steamOptionsState;
     internal bool IsActive => _busy || _changingSteamEntry || _changingEngine;
     internal bool CanRemove => !IsActive;
-    internal string GameDirectory => _session.GameDirectory;
+    internal string GameDirectory => _rwxDirectory ?? _session.GameDirectory;
+    internal bool IsRwx => _rwxDirectory is not null;
     private bool _finishedSteamLaunch;
     private string _displayedJavaPath = string.Empty;
     internal bool IsRunning { get; private set; }
@@ -38,14 +40,36 @@ public partial class LaunchPage : UserControl
     private bool _forceCloseRequested;
     private CancellationTokenSource? _preparation;
 
-    public LaunchPage(LauncherSession session, MainWindow window, LaunchLibraryPage owner)
+    public LaunchPage(LauncherSession session, MainWindow window, LaunchLibraryPage owner, string? rwxDirectory = null)
     {
         _session = session;
         _window = window;
         _owner = owner;
-        _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
+        _rwxDirectory = rwxDirectory;
+        if (!IsRwx) _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
         InitializeComponent();
-        GameExpander.ContextMenu = owner.CreateGameMenu(session.GameDirectory);
+        GameExpander.ContextMenu = owner.CreateGameMenu(GameDirectory);
+        Loaded += OnLoaded;
+        if (IsRwx)
+        {
+            HeaderGamePath.Text = GameDirectory;
+            RwxGameTypeLabel.Visibility = Visibility.Visible;
+            RwxDetails.Visibility = Visibility.Visible;
+            BadgePanel.Visibility = Visibility.Collapsed;
+            OpenDataFolderButton.IsEnabled = false;
+            OpenLogButton.IsEnabled = false;
+            EngineCard.IsEnabled = false;
+            ExtensionSourceCard.IsEnabled = false;
+            JavaCard.IsEnabled = false;
+            JvmCard.IsEnabled = false;
+
+            var version = LaunchLibraryPage.ReadRwxVersion(GameDirectory);
+            HeaderGameVersion.Text = string.IsNullOrWhiteSpace(version) ? Strings.GameVersionUnknown
+                : string.Format(Strings.GameVersionLabel, version);
+            UpdateStartAvailability();
+            return;
+        }
+
         _logTimer.Tick += (_, _) =>
         {
             if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
@@ -53,7 +77,6 @@ public partial class LaunchPage : UserControl
         };
         ApplyLabels();
         LoadGameDetails();
-        Loaded += OnLoaded;
     }
 
     private void LoadGameDetails()
@@ -273,6 +296,12 @@ public partial class LaunchPage : UserControl
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         AlignExpanderChevronToTop();
+        if (IsRwx)
+        {
+            UpdateStartAvailability();
+            return;
+        }
+
         RefreshInheritedJava();
         if (!_busy) RefreshAll();
     }
@@ -294,7 +323,7 @@ public partial class LaunchPage : UserControl
 
     private void GameExpanded(object sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy)
+        if (!IsRwx && ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy)
         {
             RefreshInheritedJava();
             RefreshAll();
@@ -309,6 +338,16 @@ public partial class LaunchPage : UserControl
 
     internal void UpdateStartAvailability()
     {
+        if (IsRwx)
+        {
+            var installed = LaunchLibraryPage.IsRwxDirectory(GameDirectory);
+            var running = _owner.IsRwxRunning(GameDirectory);
+            StartButton.IsEnabled = installed && !running;
+            StartButton.Content = running ? Strings.GameRunning : Strings.LauncherStart;
+            StartHint.Text = installed ? string.Empty : Strings.RwxMissingExecutable;
+            return;
+        }
+
         var available = !IsActive;
         if (!_busy)
             StartButton.IsEnabled = available && _session.HasGameExecutable;
@@ -376,13 +415,14 @@ public partial class LaunchPage : UserControl
             java is not null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
 
         var snapshot = entries.Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
-        var outcome = _history.ResultFor(ConfigurationKey(snapshot));
+        var history = _history!;
+        var outcome = history.ResultFor(ConfigurationKey(snapshot));
         var enabled = entries.Count(ExtensionLoadHistory.Enabled);
         var badge = AddBadge($"{entries.Count}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(outcome));
         if (entries.Count > 0)
         {
             var details = new StackPanel();
-            var statuses = entries.Select(entry => (Entry: entry, State: _history.State(entry)));
+            var statuses = entries.Select(entry => (Entry: entry, State: history.State(entry)));
             foreach (var (entry, status) in statuses.OrderByDescending(item => item.State))
             {
                 var label = status switch
@@ -587,6 +627,12 @@ public partial class LaunchPage : UserControl
 
     internal async Task StartGameAsync()
     {
+        if (IsRwx)
+        {
+            await _owner.StartRwxAsync(GameDirectory);
+            return;
+        }
+
         if (IsActive) return;
         _session.ActivateEngineVersion();
         Expand();
@@ -659,7 +705,7 @@ public partial class LaunchPage : UserControl
         void RecordResult(LoadState result)
         {
             if (!hasEngine) return;
-            _history.Record(configuration, result, snapshot,
+            _history!.Record(configuration, result, snapshot,
                 _activeLaunch?.LoadedIds ?? [], _activeLaunch?.Problems ?? []);
             RefreshBadges(SafeEntries(), _session.FindJavaHome());
         }
@@ -961,7 +1007,7 @@ public partial class LaunchPage : UserControl
         }
     }
 
-    private void OpenGameFolderClick(object sender, RoutedEventArgs e) => Open(_session.GameDirectory);
+    private void OpenGameFolderClick(object sender, RoutedEventArgs e) => Open(GameDirectory);
 
     private void OpenDataFolderClick(object sender, RoutedEventArgs e)
     {

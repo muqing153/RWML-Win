@@ -428,6 +428,12 @@ public partial class InstalledExtensionsView : UserControl
                 _session.Log("Imported pack " + Path.GetFileName(path) + ": "
                              + report.Installed + " installed, " + report.Skipped.Count + " skipped, "
                              + report.Failed.Count + " failed.");
+                if (!replace && report.Failed.Values.Any(GlobalExtensionInstall.LooksLikeArchiveConflict))
+                {
+                    await ConfirmArchiveReplacementAsync(path);
+                    return;
+                }
+
                 var summary = string.Format(Strings.ExtensionsPackSummary, report.Installed, report.Skipped.Count, report.Failed.Count);
                 if (report.Failed.Count > 0)
                 {
@@ -440,12 +446,19 @@ public partial class InstalledExtensionsView : UserControl
             }
             else
             {
-                ExtensionEntry entry;
+                (ExtensionEntry? Entry, string? Conflict) result;
                 using (var stream = File.OpenRead(path))
                 {
-                    entry = await Task.Run(() => _library.ImportArchive(stream, replace));
+                    result = await Task.Run(() => _library.TryImportArchive(stream, replace));
                 }
 
+                if (result.Conflict is not null)
+                {
+                    await ConfirmArchiveReplacementAsync(path);
+                    return;
+                }
+
+                var entry = result.Entry!;
                 _session.Log("Imported " + entry.Id + " " + entry.Version + " from "
                              + Path.GetFileName(path));
             }
@@ -456,17 +469,21 @@ public partial class InstalledExtensionsView : UserControl
         {
             if (!replace && GlobalExtensionInstall.LooksLikeArchiveConflict(failure.Message))
             {
-                var prompt = Path.GetFileName(path) + Environment.NewLine + Strings.ExtensionsReplaceConfirm;
-                if (await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsReplace,
-                    prompt, Strings.CommonYes, Strings.CommonNo))
-                {
-                    await ImportFileAsync(path, replace: true);
-                }
-
+                await ConfirmArchiveReplacementAsync(path);
                 return;
             }
 
             ShowError(Path.GetFileName(path) + Environment.NewLine + failure.Message);
+        }
+    }
+
+    private async Task ConfirmArchiveReplacementAsync(string path)
+    {
+        var prompt = Path.GetFileName(path) + Environment.NewLine + Strings.ExtensionsReplaceConfirm;
+        if (await FluentDialogs.ConfirmAsync(_window, Strings.ExtensionsReplace,
+            prompt, Strings.CommonYes, Strings.CommonNo))
+        {
+            await ImportFileAsync(path, replace: true);
         }
     }
 

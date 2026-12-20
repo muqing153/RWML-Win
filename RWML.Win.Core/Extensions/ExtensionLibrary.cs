@@ -204,6 +204,12 @@ public sealed partial class ExtensionLibrary
     /// <exception cref="IOException">归档过大、非法或已存在同名版本且不允许替换时抛出。</exception>
     public ExtensionEntry ImportArchive(Stream input, bool replace)
     {
+        var result = TryImportArchive(input, replace);
+        return result.Entry ?? throw new IOException(result.Conflict ?? "The archive could not be installed");
+    }
+
+    public (ExtensionEntry? Entry, string? Conflict) TryImportArchive(Stream input, bool replace)
+    {
         lock (_gate)
         {
             System.IO.Directory.CreateDirectory(_directory);
@@ -211,8 +217,8 @@ public sealed partial class ExtensionLibrary
             try
             {
                 Copy(input, temporary, MaxArchiveBytes);
-                var entry = Install(temporary, replace, false);
-                return entry ?? throw new IOException("The archive could not be installed");
+                var entry = Install(temporary, replace, false, out var conflict);
+                return (entry, conflict);
             }
             finally
             {
@@ -237,8 +243,11 @@ public sealed partial class ExtensionLibrary
             try
             {
                 Copy(input, temporary, MaxPackBytes);
-                var result = ExtensionPackImporter.ImportPack(temporary, _directory,
-                    (jar, _) => Install(jar, replace, true));
+                var result = ExtensionPackImporter.ImportMembers(temporary, _directory, (jar, _) =>
+                {
+                    var entry = Install(jar, replace, true, out var conflict);
+                    return (entry, conflict);
+                });
                 Apply(result.Manifest);
                 return result.Report;
             }
@@ -360,8 +369,10 @@ public sealed partial class ExtensionLibrary
     /// <param name="replace">是否允许覆盖同版本已有归档。</param>
     /// <param name="tolerateExisting">归档内容完全相同时是否静默返回 null。</param>
     /// <returns>安装后的条目；内容相同且允许容忍重复时返回 null。</returns>
-    private ExtensionEntry? Install(string temporary, bool replace, bool tolerateExisting)
+    /// <param name="conflict">需要用户确认替换时的说明。</param>
+    private ExtensionEntry? Install(string temporary, bool replace, bool tolerateExisting, out string? conflict)
     {
+        conflict = null;
         var descriptor = ExtensionDescriptorReader.Read(temporary);
         if (!IdPattern().IsMatch(descriptor.Id))
         {
@@ -407,8 +418,8 @@ public sealed partial class ExtensionLibrary
             var order = ExtensionVersion.Compare(descriptor.Version, existing.Version);
             if (order < 0 && !replace)
             {
-                throw new IOException("A newer version of " + descriptor.Id
-                    + " is already installed: " + existing.Version);
+                conflict = "A newer version of " + descriptor.Id + " is already installed: " + existing.Version;
+                return null;
             }
 
             if (order != 0)
@@ -428,7 +439,8 @@ public sealed partial class ExtensionLibrary
             }
             else if (!replace)
             {
-                throw new IOException(descriptor.Id + " " + descriptor.Version + " already exists");
+                conflict = descriptor.Id + " " + descriptor.Version + " already exists";
+                return null;
             }
             else if (existing.BuiltIn)
             {

@@ -701,6 +701,18 @@ namespace Rwml.Win.Launcher.Localization {
             }
         }
         
+        public static string CommonConfirm {
+            get {
+                return ResourceManager.GetString("CommonConfirm", resourceCulture);
+            }
+        }
+
+        public static string ExtensionsImportDestination {
+            get {
+                return ResourceManager.GetString("ExtensionsImportDestination", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Import extension.
         /// </summary>
@@ -2337,7 +2349,6 @@ namespace Rwml.Win.Launcher.Localization {
         public static string UnsupportedGameFolder => ResourceManager.GetString(nameof(UnsupportedGameFolder), resourceCulture)!;
         public static string RwxGameType => ResourceManager.GetString(nameof(RwxGameType), resourceCulture)!;
         public static string RwxMissingExecutable => ResourceManager.GetString(nameof(RwxMissingExecutable), resourceCulture)!;
-        public static string RwxGameFeatures => ResourceManager.GetString(nameof(RwxGameFeatures), resourceCulture)!;
         public static string RwxLauncherLimits => ResourceManager.GetString(nameof(RwxLauncherLimits), resourceCulture)!;
     }
 }

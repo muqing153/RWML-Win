@@ -26,7 +26,11 @@ public static class ExtensionPackImporter
         public ExtensionPackReport Report { get; }
     }
 
-    public static Result ImportPack(string pack, string staging, Installer installer)
+    public static Result ImportPack(string pack, string staging, Installer installer) =>
+        ImportMembers(pack, staging, (jar, member) => (installer(jar, member), null));
+
+    internal static Result ImportMembers(string pack, string staging,
+        Func<string, string, (ExtensionEntry? Entry, string? Conflict)> install)
     {
         var skipped = new List<string>();
         var failed = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -45,8 +49,12 @@ public static class ExtensionPackImporter
             try
             {
                 Extract(zip, member, extracted);
-                var entry = installer(extracted, member.FullName);
-                if (entry is null)
+                var (entry, conflict) = install(extracted, member.FullName);
+                if (conflict is not null)
+                {
+                    failed[member.FullName] = conflict;
+                }
+                else if (entry is null)
                 {
                     skipped.Add(member.FullName + ": the same version is already installed");
                 }

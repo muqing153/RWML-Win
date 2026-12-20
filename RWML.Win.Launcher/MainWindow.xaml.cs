@@ -7,6 +7,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Rwml.Win.Core.Config;
+using Rwml.Win.Core.Game;
+using Rwml.Win.Launcher.Dialogs;
 using Rwml.Win.Launcher.Pages.Extensions;
 using Rwml.Win.Launcher.Pages.General;
 using Rwml.Win.Launcher.Pages.Launch;
@@ -22,6 +24,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     private LauncherSession _session;
     private readonly List<LauncherSession> _gameSessions = [];
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
+    private bool _handlingArchiveDrop;
     private LauncherTheme _theme;
     private LauncherBackdrop _backdrop;
     private HwndSource? _appearanceSource;
@@ -201,7 +204,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)
+        if (_handlingArchiveDrop || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)
             || _pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsImporting: true }
             || e.Data.GetData(DataFormats.FileDrop) is not string[] paths)
         {
@@ -227,7 +230,56 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
             return;
         }
 
-        await ImportExtensionArchivesAsync(archives);
+        _handlingArchiveDrop = true;
+        try
+        {
+            var settings = LauncherSettings.Load();
+            var destination = new System.Windows.Controls.ComboBox { MinWidth = 280 };
+            System.Windows.Automation.AutomationProperties.SetName(destination, Strings.ExtensionsImportDestination);
+            destination.Items.Add(new ComboBoxItem
+            {
+                Content = Strings.GlobalExtensions,
+                ToolTip = LauncherSettings.GlobalExtensionDirectory,
+            });
+            destination.SelectedIndex = 0;
+            var defaultGame = settings.DefaultGame;
+            foreach (var game in settings.OrderedGames())
+            {
+                var unavailable = game.IsRwx ? Strings.RwxLauncherLimits
+                    : !GameLocator.IsGameDirectory(game.Directory) ? Strings.ThisFolderDoesNotContainGame
+                    : !GameInstaller.HasRwmlEngine(game.Directory) ? Strings.RwmlEngineRequiredForExtensions
+                    : null;
+                var option = new ComboBoxItem
+                {
+                    Content = game.Name,
+                    Tag = game.Directory,
+                    IsEnabled = unavailable is null,
+                    ToolTip = unavailable ?? game.Directory,
+                };
+                ToolTipService.SetShowOnDisabled(option, true);
+                destination.Items.Add(option);
+                if (game == defaultGame && option.IsEnabled)
+                    destination.SelectedItem = option;
+            }
+
+            var result = await FluentDialogs.ShowAsync(this, new ContentDialog
+            {
+                Title = Strings.ExtensionsImportDestination,
+                Content = destination,
+                PrimaryButtonText = Strings.CommonConfirm,
+                CloseButtonText = Strings.CommonCancel,
+                DefaultButton = ContentDialogButton.Primary,
+            });
+            if (result == ContentDialogResult.Primary && destination.SelectedItem is ComboBoxItem target && IsLoaded)
+            {
+                Navigate("extensions");
+                await ((ExtensionManagerPage)_pages["extensions"]).ImportFilesToAsync(archives, target.Tag as string);
+            }
+        }
+        finally
+        {
+            _handlingArchiveDrop = false;
+        }
     }
 
     internal Task ImportExtensionArchivesAsync(string[] archives)

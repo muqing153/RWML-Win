@@ -60,6 +60,9 @@
   <data name="CommonClose" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="CommonConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
   <data name="CommonError" xml:space="preserve">
     <value>Operation failed</value>
   </data>
@@ -161,6 +164,9 @@
   </data>
   <data name="ExtensionsHomepage" xml:space="preserve">
     <value>Homepage</value>
+  </data>
+  <data name="ExtensionsImportDestination" xml:space="preserve">
+    <value>Choose where to import the extensions</value>
   </data>
   <data name="ExtensionsImport" xml:space="preserve">
     <value>Import extension</value>
@@ -953,9 +959,6 @@ Java: {3}</value>
   </data>
   <data name="RwxMissingExecutable" xml:space="preserve">
     <value>RWX.exe is missing. Restore the RWX installation or remove this game and add its new folder.</value>
-  </data>
-  <data name="RwxGameFeatures" xml:space="preserve">
-    <value>In RWX you can play Area Control and linked maps, use P2P multiplayer with other RWX players, and manage RW-style INI and RWX JVM mods. P2P connectivity depends on the network.</value>
   </data>
   <data name="RwxLauncherLimits" xml:space="preserve">
     <value>RWML starts RWX with its own runtime. RWML engine installation, Java settings, Steam launch integration, and RWML extension installation and sharing are unavailable for RWX. Manage mods in RWX.</value>

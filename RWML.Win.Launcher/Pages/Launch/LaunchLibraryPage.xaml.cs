@@ -32,7 +32,8 @@ public partial class LaunchLibraryPage : UserControl
 
     internal Task StartSteamGameAsync(string directory)
     {
-        var card = _cards.Values.FirstOrDefault(card => LauncherSettings.SameDirectory(card.GameDirectory, directory))
+        var card = _cards.Values.FirstOrDefault(card => !card.IsRwx
+            && LauncherSettings.SameDirectory(card.GameDirectory, directory))
             ?? throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
         return card.StartGameAsync();
     }
@@ -40,12 +41,6 @@ public partial class LaunchLibraryPage : UserControl
     internal void UpdateStartAvailability()
     {
         foreach (var card in _cards.Values) card.UpdateStartAvailability();
-        foreach (var (directory, button) in _rwxStartButtons)
-        {
-            var running = _runningRwx.Contains(directory);
-            button.IsEnabled = !running;
-            button.Content = running ? Strings.GameRunning : Strings.LauncherStart;
-        }
     }
 
     internal void ShowGames(string? expanded = null)
@@ -53,7 +48,6 @@ public partial class LaunchLibraryPage : UserControl
         var settings = LauncherSettings.Load();
         var defaultGame = settings.DefaultGame;
         GameCards.Children.Clear();
-        _rwxStartButtons.Clear();
         var games = settings.OrderedGames();
         if (_window.SteamPlay)
             games = [settings.FindGame(_session.GameDirectory) ?? new GameProfile(GameLocator.FolderName, _session.GameDirectory)];
@@ -61,24 +55,19 @@ public partial class LaunchLibraryPage : UserControl
             games = games.Prepend(new GameProfile(GameLocator.FolderName, _session.GameDirectory));
         foreach (var game in games)
         {
-            if (game.IsRwx)
-            {
-                AddRwxCard(game, game == defaultGame, LauncherSettings.SameDirectory(expanded, game.Directory));
-                continue;
-            }
-
-            if (!GameLocator.IsGameDirectory(game.Directory))
+            if (!game.IsRwx && !GameLocator.IsGameDirectory(game.Directory))
             {
                 AddUnavailableCard(game, Strings.ThisFolderDoesNotContainGame);
                 continue;
             }
 
-            if (!_cards.TryGetValue(game.Directory, out var card))
+            if (!_cards.TryGetValue(game.Directory, out var card) || card.IsRwx != game.IsRwx)
             {
                 try
                 {
-                    card = new LaunchPage(_window.GetGameSession(game), _window, this);
-                    _cards.Add(game.Directory, card);
+                    var session = game.IsRwx ? _session : _window.GetGameSession(game);
+                    card = new LaunchPage(session, _window, this, game.IsRwx ? game.Directory : null);
+                    _cards[game.Directory] = card;
                 }
                 catch (Exception failure)
                 {

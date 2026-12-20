@@ -62,7 +62,7 @@ internal static class GlobalExtensionInstall
         }
     }
 
-    internal static void ManageArchive(string action, string archive)
+    internal static bool ManageArchive(string action, string archive)
     {
         var directory = LauncherSettings.GlobalExtensionDirectory;
         var library = LauncherSession.CreateLibrary(directory, LauncherSettings.DataRoot);
@@ -73,7 +73,7 @@ internal static class GlobalExtensionInstall
                 throw new IOException(Strings.GlobalPluginInstallFailed);
 
             library.RemoveArchive(Path.Combine(directory, archive));
-            return;
+            return true;
         }
 
         if (action is not ("import" or "replace") || !LauncherSession.IsExtensionArchive(archive))
@@ -82,13 +82,15 @@ internal static class GlobalExtensionInstall
         using var stream = File.OpenRead(archive);
         if (archive.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
         {
-            library.ImportArchive(stream, action == "replace");
-            return;
+            return library.TryImportArchive(stream, action == "replace").Conflict is null;
         }
 
         var report = library.ImportPack(stream, action == "replace");
+        if (action == "import" && report.Failed.Values.Any(LooksLikeArchiveConflict))
+            return false;
         if (report.Failed.Count > 0)
             throw new IOException(string.Join(Environment.NewLine, report.Failed.Values));
+        return true;
     }
 
     internal static async Task InstallAsync(Uri index, string id, string version)

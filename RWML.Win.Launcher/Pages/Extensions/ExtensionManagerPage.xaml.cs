@@ -50,9 +50,38 @@ public partial class ExtensionManagerPage : UserControl
             return;
         }
 
+        await ImportIntoGameAsync(archives, game.Directory, section);
+    }
+
+    internal async Task ImportFilesToAsync(string[] archives, string? gameDirectory)
+    {
+        if (IsImporting) return;
+        LoadSections();
+        if (gameDirectory is null)
+        {
+            _globalSection.IsExpanded = true;
+            _globalSection.BringIntoView();
+            await _global.ImportFilesAsync(archives);
+            return;
+        }
+
+        var game = LauncherSettings.Load().FindGame(gameDirectory);
+        if (game is null || game.IsRwx || !GameLocator.IsGameDirectory(gameDirectory)
+            || !_games.TryGetValue(gameDirectory, out var section))
+        {
+            var message = game is { IsRwx: true } ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame;
+            FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, message, Strings.CommonClose);
+            return;
+        }
+
+        await ImportIntoGameAsync(archives, gameDirectory, section);
+    }
+
+    private async Task ImportIntoGameAsync(string[] archives, string gameDirectory, GameSection section)
+    {
         section.Expander.IsExpanded = true;
         section.Expander.BringIntoView();
-        if (!GameInstaller.HasRwmlEngine(game.Directory))
+        if (!GameInstaller.HasRwmlEngine(gameDirectory))
         {
             FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, Strings.RwmlEngineRequiredForExtensions,
                 Strings.CommonClose);

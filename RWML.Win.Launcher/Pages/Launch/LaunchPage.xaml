@@ -35,13 +35,15 @@
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                             <TextBlock x:Name="HeaderGameVersion" Style="{StaticResource Muted}" />
+                            <TextBlock x:Name="RwxGameTypeLabel" Text="{x:Static loc:Strings.RwxGameType}"
+                                       Style="{StaticResource Muted}" Visibility="Collapsed" />
                         </StackPanel>
                         <WrapPanel x:Name="BadgePanel" Margin="0,8,0,0" />
                         <StackPanel Orientation="Horizontal">
                             <ui:Button Content="{x:Static loc:Strings.OpenGameFolder}" Click="OpenGameFolderClick"
                                        HorizontalAlignment="Left" Margin="0,8,0,0" Padding="{StaticResource ControlPadding}" />
 
-                            <ui:Button Content="{x:Static loc:Strings.OpenDataFolder}" Click="OpenDataFolderClick"
+                            <ui:Button x:Name="OpenDataFolderButton" Content="{x:Static loc:Strings.OpenDataFolder}" Click="OpenDataFolderClick"
                                HorizontalAlignment="Left" Margin="6,8,0,0" Padding="{StaticResource ControlPadding}" />
 
                             <ui:Button x:Name="OpenLogButton" Content="{x:Static loc:Strings.OpenLog}"
@@ -78,6 +80,10 @@
                 </Grid>
             </ui:CardExpander.Header>
             <StackPanel>
+                <StackPanel x:Name="RwxDetails" Visibility="Collapsed">
+                    <TextBlock Text="{x:Static loc:Strings.RwxLauncherLimits}" Style="{StaticResource Muted}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
                 <Expander x:Name="LogExpander" Visibility="Collapsed"
                           Header="{x:Static loc:Strings.LaunchLog}" Margin="0,12,0,0"
                           HorizontalContentAlignment="Stretch">
@@ -128,7 +134,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                <Border x:Name="EngineCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                     <StackPanel>
                         <TextBlock Text="{x:Static loc:Strings.RwmlEngine}" Style="{StaticResource SectionTitle}" />
                         <TextBlock x:Name="EngineStatus" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
@@ -143,7 +149,7 @@
                         <ui:InfoBar x:Name="EngineInfo" Margin="0,8,0,0" IsOpen="False" IsClosable="True" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                <Border x:Name="ExtensionSourceCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                     <StackPanel>
                         <TextBlock Text="{x:Static loc:Strings.ExtensionSource}" Style="{StaticResource SectionTitle}" />
                         <ComboBox x:Name="ExtensionSourceBox" Margin="0,8,0,0" HorizontalAlignment="Left"
@@ -154,7 +160,7 @@
                         </ComboBox>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                <Border x:Name="JavaCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                     <StackPanel>
                         <TextBlock Text="{x:Static loc:Strings.JavaRuntime}" Style="{StaticResource SectionTitle}" />
                         <CheckBox x:Name="UseGlobalJava" Margin="0,8,0,0" Content="{x:Static loc:Strings.UseGlobalJava}"
@@ -170,7 +176,7 @@
                         <ui:InfoBar x:Name="GameJavaInfo" Margin="0,8,0,0" IsOpen="False" IsClosable="True" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
+                <Border x:Name="JvmCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">
                     <StackPanel>
                         <TextBlock x:Name="JvmTitle" Text="{x:Static loc:Strings.LauncherJvmOptions}"
                                    Style="{StaticResource SectionTitle}" />

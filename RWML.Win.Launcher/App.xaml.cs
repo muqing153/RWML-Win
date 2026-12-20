@@ -103,11 +103,7 @@ public partial class App : Application
             {
                 try
                 {
-                    try
-                    {
-                        GlobalExtensionInstall.ManageArchive(action, archive);
-                    }
-                    catch (IOException failure) when (action == "import" && GlobalExtensionInstall.LooksLikeArchiveConflict(failure.Message))
+                    if (!GlobalExtensionInstall.ManageArchive(action, archive))
                     {
                         if (!await FluentDialogs.ConfirmAsync(null, Strings.ExtensionsReplace, Strings.ExtensionsReplaceConfirm,
                             Strings.ExtensionsReplace, Strings.CommonCancel))

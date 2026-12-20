@@ -17,14 +17,19 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <ui:TextBox x:Name="InstalledSearch" MinWidth="0" MaxWidth="360" HorizontalAlignment="Left"
-                        PlaceholderText="{x:Static loc:Strings.ExtensionsSearch}"
-                        AutomationProperties.Name="{x:Static loc:Strings.ExtensionsSearch}"
-                        ClearButtonEnabled="True" TextChanged="InstalledSearchChanged">
-                <ui:TextBox.Icon>
-                    <ui:SymbolIcon Symbol="Search24" FontSize="16" />
-                </ui:TextBox.Icon>
-            </ui:TextBox>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="360" />
+                </Grid.ColumnDefinitions>
+                <ui:TextBox x:Name="InstalledSearch" MinWidth="0" HorizontalAlignment="Stretch"
+                            PlaceholderText="{x:Static loc:Strings.ExtensionsSearch}"
+                            AutomationProperties.Name="{x:Static loc:Strings.ExtensionsSearch}"
+                            ClearButtonEnabled="True" TextChanged="InstalledSearchChanged">
+                    <ui:TextBox.Icon>
+                        <ui:SymbolIcon Symbol="Search24" FontSize="16" />
+                    </ui:TextBox.Icon>
+                </ui:TextBox>
+            </Grid>
             <ui:Button x:Name="ImportButton"
                        ToolTip="{x:Static loc:Strings.DropJARExtensionsOrZIPExtension}"
                        Content="{x:Static loc:Strings.ExtensionsImport}" Grid.Column="1" Margin="10,0,0,0"

@@ -60,6 +60,9 @@
   <data name="CommonClose" xml:space="preserve">
     <value>关闭</value>
   </data>
+  <data name="CommonConfirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
   <data name="CommonError" xml:space="preserve">
     <value>操作失败</value>
   </data>
@@ -161,6 +164,9 @@
   </data>
   <data name="ExtensionsHomepage" xml:space="preserve">
     <value>主页</value>
+  </data>
+  <data name="ExtensionsImportDestination" xml:space="preserve">
+    <value>选择扩展导入目标</value>
   </data>
   <data name="ExtensionsImport" xml:space="preserve">
     <value>导入拓展</value>
@@ -953,9 +959,6 @@ Java：{3}</value>
   </data>
   <data name="RwxMissingExecutable" xml:space="preserve">
     <value>找不到 RWX.exe。请恢复 RWX 安装，或移除此条目后重新添加当前安装目录。</value>
-  </data>
-  <data name="RwxGameFeatures" xml:space="preserve">
-    <value>可在 RWX 内游玩区域控制和地图联通模式、与其他 RWX 玩家进行 P2P 联机，并管理铁锈风格的 INI 模组和 RWX JVM 模组。P2P 连通性取决于网络环境。</value>
   </data>
   <data name="RwxLauncherLimits" xml:space="preserve">
     <value>启动器使用 RWX 自带的运行时。RWX 不支持安装 RWML 引擎、配置启动器 Java、接入 Steam 启动或安装与共享 RWML 扩展。请在 RWX 内管理模组。</value>

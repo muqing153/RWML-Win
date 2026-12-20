@@ -91,7 +91,7 @@ public sealed class LauncherSession : IDisposable
         var targets = new List<ExtensionInstallTarget>();
         var games = LauncherSettings.Load().Games;
         AddTarget(null, Strings.InstallToGlobal);
-        foreach (var game in games)
+        foreach (var game in games.Where(game => !game.IsRwx))
             AddTarget(game.Directory, game.Name);
         if (HasGame && !games.Any(game => LauncherSettings.SameDirectory(game.Directory, GameDirectory)))
             AddTarget(GameDirectory, Path.GetFileName(GameDirectory));

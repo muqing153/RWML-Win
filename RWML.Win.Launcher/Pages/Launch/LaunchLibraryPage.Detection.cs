@@ -85,7 +85,8 @@ public partial class LaunchLibraryPage
                     var label = new StackPanel();
                     label.Children.Add(new System.Windows.Controls.TextBlock
                     {
-                        Text = GameLocator.FolderName + " · " + (game.FromSteam ? "Steam" : Strings.DetectedGameLocal),
+                        Text = game.IsRwx ? Strings.RwxGameType
+                            : GameLocator.FolderName + " · " + (game.FromSteam ? "Steam" : Strings.DetectedGameLocal),
                     });
                     label.Children.Add(new System.Windows.Controls.TextBlock
                     {
@@ -150,13 +151,20 @@ public partial class LaunchLibraryPage
                 && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal));
         });
 
-        IEnumerable<DetectedInstallation> Check(IEnumerable<string> candidates, bool fromSteam)
+        IEnumerable<DetectedInstallation> Check(IEnumerable<string> candidates, bool fromSteam, bool includeOriginal = true)
         {
             foreach (var directory in candidates)
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (IsRegistered(directory) || !checkedPaths.Add(directory) || !GameLocator.IsGameDirectory(directory))
+                if (IsRegistered(directory) || !checkedPaths.Add(directory)) continue;
+                if (!GameLocator.IsGameDirectory(directory))
+                {
+                    if (IsRwxDirectory(directory))
+                        yield return new DetectedInstallation(directory, ReadRwxVersion(directory), FromSteam: false, IsRwx: true);
                     continue;
+                }
+
+                if (!includeOriginal) continue;
 
                 try
                 {
@@ -173,9 +181,9 @@ public partial class LaunchLibraryPage
         }
 
         var steam = Check(GameLocator.SteamCandidates(), fromSteam: true).ToArray();
-        if (steam.Length > 0) return steam;
-        return Check(GameLocator.OtherCandidates().Concat(LocalScanDirectories(IsRegistered, cancellation)), fromSteam: false)
-            .ToArray();
+        var candidates = RwxCandidates().Concat(GameLocator.OtherCandidates())
+            .Concat(LocalScanDirectories(IsRegistered, cancellation));
+        return [.. steam, .. Check(candidates, fromSteam: false, includeOriginal: steam.Length == 0)];
     }
 
     private static IEnumerable<string> LocalScanDirectories(Func<string, bool> isRegistered, CancellationToken cancellation)
@@ -201,7 +209,7 @@ public partial class LaunchLibraryPage
                 cancellation.ThrowIfCancellationRequested();
                 if (isRegistered(entry.Path)) continue;
                 yield return entry.Path;
-                if (entry.Depth == 3 || GameLocator.IsGameDirectory(entry.Path)) continue;
+                if (entry.Depth == 3 || GameLocator.IsGameDirectory(entry.Path) || IsRwxDirectory(entry.Path)) continue;
 
                 try
                 {
@@ -219,5 +227,5 @@ public partial class LaunchLibraryPage
         }
     }
 
-    private sealed record DetectedInstallation(string Directory, string? Version, bool FromSteam);
+    private sealed record DetectedInstallation(string Directory, string? Version, bool FromSteam, bool IsRwx = false);
 }

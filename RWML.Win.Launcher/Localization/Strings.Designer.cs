@@ -2333,5 +2333,11 @@ namespace Rwml.Win.Launcher.Localization {
         public static string GameEntryRestoreConfirmation => ResourceManager.GetString(nameof(GameEntryRestoreConfirmation), resourceCulture)!;
         public static string GameEntryRestoreContinue => ResourceManager.GetString(nameof(GameEntryRestoreContinue), resourceCulture)!;
         public static string GameEntryRestoreFailed => ResourceManager.GetString(nameof(GameEntryRestoreFailed), resourceCulture)!;
+        public static string SelectSupportedGameFolder => ResourceManager.GetString(nameof(SelectSupportedGameFolder), resourceCulture)!;
+        public static string UnsupportedGameFolder => ResourceManager.GetString(nameof(UnsupportedGameFolder), resourceCulture)!;
+        public static string RwxGameType => ResourceManager.GetString(nameof(RwxGameType), resourceCulture)!;
+        public static string RwxMissingExecutable => ResourceManager.GetString(nameof(RwxMissingExecutable), resourceCulture)!;
+        public static string RwxGameFeatures => ResourceManager.GetString(nameof(RwxGameFeatures), resourceCulture)!;
+        public static string RwxLauncherLimits => ResourceManager.GetString(nameof(RwxLauncherLimits), resourceCulture)!;
     }
 }

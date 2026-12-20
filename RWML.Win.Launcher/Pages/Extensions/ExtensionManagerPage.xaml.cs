@@ -44,7 +44,8 @@ public partial class ExtensionManagerPage : UserControl
         if (game is null || !_games.TryGetValue(game.Directory, out var section))
         {
             var message = settings.Games.Count == 0 ? Strings.AddGameHint
-                : game is null ? Strings.ChooseDefaultGameBeforeImport : Strings.ThisFolderDoesNotContainGame;
+                : game is null ? Strings.ChooseDefaultGameBeforeImport
+                : game.IsRwx ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame;
             FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, message, Strings.CommonClose);
             return;
         }
@@ -74,11 +75,11 @@ public partial class ExtensionManagerPage : UserControl
         foreach (var profile in settings.OrderedGames())
         {
             var isDefault = profile == preferred;
-            if (!GameLocator.IsGameDirectory(profile.Directory))
+            if (profile.IsRwx || !GameLocator.IsGameDirectory(profile.Directory))
             {
                 var missing = new TextBlock
                 {
-                    Text = Strings.ThisFolderDoesNotContainGame,
+                    Text = profile.IsRwx ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame,
                     TextWrapping = TextWrapping.Wrap,
                 };
                 Sections.Children.Add(MakeSection(profile.Name, missing, isDefault));

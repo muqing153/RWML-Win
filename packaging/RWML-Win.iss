@@ -39,6 +39,10 @@ zh.DesktopIcon=创建桌面快捷方式
 en.DesktopIcon=Create a desktop shortcut
 zh.LaunchApp=打开 RWML-Win
 en.LaunchApp=Launch RWML-Win
+zh.OverwriteReady=所选目录已安装 RWML-Win，可以覆盖安装。
+en.OverwriteReady=RWML-Win is already installed in this folder.
+zh.OverwriteButton=覆盖安装(&I)
+en.OverwriteButton=&Overwrite
 zh.DownloadRuntime=下载 .NET 10 桌面运行时
 en.DownloadRuntime=Downloading the .NET 10 Desktop Runtime
 zh.DownloadDescription=正在从微软下载 x64 运行时。
@@ -75,6 +79,7 @@ var
   DownloadPage: TDownloadWizardPage;
   RuntimeInstallPage: TOutputMarqueeProgressWizardPage;
   RuntimeNeedsRestart: Boolean;
+  ReadyLabelCaption: String;
 
 function HasRuntime(const Root, Framework: String): Boolean;
 var
@@ -120,10 +125,28 @@ end;
 
 procedure InitializeWizard;
 begin
+  ReadyLabelCaption := WizardForm.ReadyLabel.Caption;
   DownloadPage := CreateDownloadPage(CustomMessage('DownloadRuntime'), CustomMessage('DownloadDescription'), nil);
   DownloadPage.ShowBaseNameInsteadOfUrl := True;
   RuntimeInstallPage := CreateOutputMarqueeProgressPage(
     CustomMessage('InstallRuntime'), CustomMessage('InstallDescription'));
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID <> wpReady then
+    Exit;
+
+  if FileExists(ExpandConstant('{app}\RWML.Launcher.exe')) then
+  begin
+    WizardForm.ReadyLabel.Caption := CustomMessage('OverwriteReady');
+    WizardForm.NextButton.Caption := CustomMessage('OverwriteButton');
+  end
+  else
+  begin
+    WizardForm.ReadyLabel.Caption := ReadyLabelCaption;
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

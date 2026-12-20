@@ -40,6 +40,12 @@ public partial class LaunchLibraryPage : UserControl
     internal void UpdateStartAvailability()
     {
         foreach (var card in _cards.Values) card.UpdateStartAvailability();
+        foreach (var (directory, button) in _rwxStartButtons)
+        {
+            var running = _runningRwx.Contains(directory);
+            button.IsEnabled = !running;
+            button.Content = running ? Strings.GameRunning : Strings.LauncherStart;
+        }
     }
 
     internal void ShowGames(string? expanded = null)
@@ -47,6 +53,7 @@ public partial class LaunchLibraryPage : UserControl
         var settings = LauncherSettings.Load();
         var defaultGame = settings.DefaultGame;
         GameCards.Children.Clear();
+        _rwxStartButtons.Clear();
         var games = settings.OrderedGames();
         if (_window.SteamPlay)
             games = [settings.FindGame(_session.GameDirectory) ?? new GameProfile(GameLocator.FolderName, _session.GameDirectory)];
@@ -54,6 +61,12 @@ public partial class LaunchLibraryPage : UserControl
             games = games.Prepend(new GameProfile(GameLocator.FolderName, _session.GameDirectory));
         foreach (var game in games)
         {
+            if (game.IsRwx)
+            {
+                AddRwxCard(game, game == defaultGame, LauncherSettings.SameDirectory(expanded, game.Directory));
+                continue;
+            }
+
             if (!GameLocator.IsGameDirectory(game.Directory))
             {
                 AddUnavailableCard(game, Strings.ThisFolderDoesNotContainGame);
@@ -116,7 +129,7 @@ public partial class LaunchLibraryPage : UserControl
             var added = settings.FindGame(directory) is not null;
             setDefault.IsEnabled = added && !LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, directory);
             rename.IsEnabled = added;
-            remove.IsEnabled = added && _cards.GetValueOrDefault(directory) is not { CanRemove: false };
+            remove.IsEnabled = added && CanRemoveGame(directory);
         };
         return menu;
     }
@@ -140,9 +153,12 @@ public partial class LaunchLibraryPage : UserControl
         }
     }
 
+    private bool CanRemoveGame(string directory) =>
+        !_runningRwx.Contains(directory) && _cards.GetValueOrDefault(directory) is not { CanRemove: false };
+
     private async Task RemoveGameAsync(string directory)
     {
-        if (_cards.GetValueOrDefault(directory) is { CanRemove: false }) return;
+        if (!CanRemoveGame(directory)) return;
         try
         {
             var game = LauncherSettings.Load().FindGame(directory);
@@ -151,7 +167,7 @@ public partial class LaunchLibraryPage : UserControl
                 Strings.ExtensionsRemove, Strings.CommonCancel, danger: true))
                 return;
 
-            if (_cards.GetValueOrDefault(directory) is { CanRemove: false }) return;
+            if (!CanRemoveGame(directory)) return;
             var settings = LauncherSettings.Load();
             game = settings.FindGame(directory);
             if (game is null) return;
@@ -172,7 +188,7 @@ public partial class LaunchLibraryPage : UserControl
 
     private async void AddGameClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.SelectTheRustedWarfareGameFolder };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.SelectSupportedGameFolder };
         if (dialog.ShowDialog(_window) != true) return;
 
         await EditGameNameAsync(Path.TrimEndingDirectorySeparator(dialog.FolderName), rename: false);
@@ -185,15 +201,17 @@ public partial class LaunchLibraryPage : UserControl
             var settings = LauncherSettings.Load();
             var game = settings.FindGame(directory);
             if (rename && game is null) return;
-            if (!rename)
+            if (!rename && game is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
+
+            var isRwx = game?.IsRwx ?? (!GameLocator.IsGameDirectory(directory) && IsRwxDirectory(directory));
+            if (!rename && !isRwx)
             {
-                if (game is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
                 VerifyGameDirectory(directory);
                 if (!await ConfirmOriginalEntriesAsync(directory)) return;
             }
 
             var title = rename ? Strings.RenameGame : Strings.AddGame;
-            var dialog = new GameNameDialog(title, game?.Name ?? Strings.DefaultAddedGameName,
+            var dialog = new GameNameDialog(title, game?.Name ?? (isRwx ? "RWX" : Strings.DefaultAddedGameName),
                 name => ValidateGameName(settings, directory, name));
             if (!await dialog.ShowForWindowAsync(_window)) return;
 
@@ -209,11 +227,18 @@ public partial class LaunchLibraryPage : UserControl
             else
             {
                 if (game is not null) throw new ArgumentException(Strings.GameFolderDuplicate);
-                VerifyGameDirectory(directory);
-                if (SetupService.ReplacedEntries(directory).Count > 0)
-                    throw new InvalidOperationException(Strings.GameEntryRestoreFailed);
+                if (isRwx)
+                {
+                    if (!IsRwxDirectory(directory)) throw new InvalidOperationException(Strings.RwxMissingExecutable);
+                }
+                else
+                {
+                    VerifyGameDirectory(directory);
+                    if (SetupService.ReplacedEntries(directory).Count > 0)
+                        throw new InvalidOperationException(Strings.GameEntryRestoreFailed);
+                }
 
-                settings.Games.Add(new GameProfile(dialog.GameName, directory));
+                settings.Games.Add(new GameProfile(dialog.GameName, directory, IsRwx: isRwx));
             }
 
             settings.Save();
@@ -251,6 +276,8 @@ public partial class LaunchLibraryPage : UserControl
 
     private static void VerifyGameDirectory(string directory)
     {
+        if (!GameLocator.IsGameDirectory(directory))
+            throw new InvalidDataException(Strings.UnsupportedGameFolder);
         GameLocator.VerifyInstallation(directory);
         foreach (var folder in new[] { "assets", "res" })
         {

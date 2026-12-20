@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Rwml.Win.Core.Config;
 
-public sealed record GameProfile(string Name, string Directory, string? JavaHome = null, bool UseGlobalExtensions = false);
+public sealed record GameProfile(string Name, string Directory, string? JavaHome = null, bool UseGlobalExtensions = false, bool IsRwx = false);
 
 public enum LauncherTheme { System, Light, Dark }
 

@@ -942,4 +942,22 @@ Java: {3}</value>
   <data name="SteamMonitorUnavailable" xml:space="preserve">
     <value>Could not connect to the Steam game process. Make sure Steam can launch the game and try again.</value>
   </data>
+  <data name="SelectSupportedGameFolder" xml:space="preserve">
+    <value>Select a Rusted Warfare or RWX installation folder</value>
+  </data>
+  <data name="UnsupportedGameFolder" xml:space="preserve">
+    <value>Select a Rusted Warfare installation with game-lib.jar and its launcher, or an RWX installation with RWX.exe.</value>
+  </data>
+  <data name="RwxGameType" xml:space="preserve">
+    <value>RWX · Third-party game</value>
+  </data>
+  <data name="RwxMissingExecutable" xml:space="preserve">
+    <value>RWX.exe is missing. Restore the RWX installation or remove this game and add its new folder.</value>
+  </data>
+  <data name="RwxGameFeatures" xml:space="preserve">
+    <value>In RWX you can play Area Control and linked maps, use P2P multiplayer with other RWX players, and manage RW-style INI and RWX JVM mods. P2P connectivity depends on the network.</value>
+  </data>
+  <data name="RwxLauncherLimits" xml:space="preserve">
+    <value>RWML starts RWX with its own runtime. RWML engine installation, Java settings, Steam launch integration, and RWML extension installation and sharing are unavailable for RWX. Manage mods in RWX.</value>
+  </data>
 </root>

@@ -985,4 +985,37 @@ Java：{3}</value>
   <data name="LauncherElevationFailed" xml:space="preserve">
     <value>无法以管理员权限重新启动 RWML-Win。</value>
   </data>
+  <data name="ExtensionsFilterStatus" xml:space="preserve">
+    <value>安装状态</value>
+  </data>
+  <data name="ExtensionsFilterCategory" xml:space="preserve">
+    <value>分类</value>
+  </data>
+  <data name="ExtensionsFilterAll" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="ExtensionsFilterInstalled" xml:space="preserve">
+    <value>已安装</value>
+  </data>
+  <data name="ExtensionsFilterUpdates" xml:space="preserve">
+    <value>有更新</value>
+  </data>
+  <data name="ExtensionsEditNote" xml:space="preserve">
+    <value>编辑备注</value>
+  </data>
+  <data name="ExtensionsNoteName" xml:space="preserve">
+    <value>名称备注</value>
+  </data>
+  <data name="ExtensionsNoteDescription" xml:space="preserve">
+    <value>介绍备注</value>
+  </data>
+  <data name="ExtensionsImportedAt" xml:space="preserve">
+    <value>导入于 {0:g}</value>
+  </data>
+  <data name="ExtensionsSourceNoArchives" xml:space="preserve">
+    <value>此目录没有 JAR 文件。</value>
+  </data>
+  <data name="ExtensionsSourceNestedArchives" xml:space="preserve">
+    <value>在 {0} 中找到了 JAR 文件。请选择该子目录作为拓展来源。</value>
+  </data>
 </root>

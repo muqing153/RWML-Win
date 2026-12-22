@@ -4,6 +4,7 @@ using System.Windows;
 using Rwml.Win.Core.Extensions;
 using Rwml.Win.Core.Repository;
 using Rwml.Win.Core.Versions;
+using Rwml.Win.Launcher.Services;
 
 namespace Rwml.Win.Launcher.Pages.Extensions;
 
@@ -28,12 +29,15 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     private string _problem;
 
-    public ExtensionItem(ExtensionEntry entry, int archiveCount, bool global = false, bool reference = false)
+    internal ExtensionItem(ExtensionEntry entry, int archiveCount, bool global, bool reference,
+        ExtensionNote? note, DateTime? importedAt)
     {
         _global = global;
         _reference = reference;
         Entry = entry;
         ArchiveCount = archiveCount;
+        Note = note;
+        ImportedText = importedAt is DateTime time ? string.Format(Strings.ExtensionsImportedAt, time) : string.Empty;
         RemoveText = Strings.ExtensionsRemove;
         ChooseText = Strings.ExtensionsUseVersion;
         BuiltInText = Strings.ExtensionsBuiltin;
@@ -51,13 +55,23 @@ public sealed class ExtensionItem : INotifyPropertyChanged
 
     public int ArchiveCount { get; }
 
-    public string Name => Entry.Valid ? _name : Entry.FileName;
+    internal ExtensionNote? Note { get; }
+
+    public string OriginalName => Entry.Valid ? _name : Entry.FileName;
+
+    public string OriginalDescription => _description;
+
+    public string Name => string.IsNullOrEmpty(Note?.Name) ? OriginalName : Note.Name;
+
+    public string ImportedText { get; }
+
+    public Visibility ImportedVisibility => ImportedText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
     public string Version => Entry.Version;
 
     public string Id => Entry.Id ?? Entry.FileName;
 
-    public string Description => _description;
+    public string Description => string.IsNullOrEmpty(Note?.Description) ? OriginalDescription : Note.Description;
 
     public string Status => _status;
 

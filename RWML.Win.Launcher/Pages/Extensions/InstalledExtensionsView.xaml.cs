@@ -37,8 +37,17 @@ public partial class InstalledExtensionsView : UserControl
         InitializeComponent();
         InstalledList.ItemsSource = _installed;
 
-        if (global || reference) OpenExtensionsButton.Visibility = Visibility.Collapsed;
-        if (global) RefreshButton.Visibility = Visibility.Collapsed;
+        if (reference)
+        {
+            SourceFolderPanel.Visibility = Visibility.Visible;
+            SourceFolderPath.Text = library.Directory;
+            SourceFolderPath.ToolTip = library.Directory;
+        }
+        if (global)
+        {
+            OpenExtensionsButton.Visibility = Visibility.Collapsed;
+            RefreshButton.Visibility = Visibility.Collapsed;
+        }
         if (reference) ImportButton.Visibility = Visibility.Collapsed;
     }
 
@@ -93,28 +102,77 @@ public partial class InstalledExtensionsView : UserControl
 
     private InstalledSnapshot BuildSnapshot()
     {
-        IReadOnlyList<ExtensionEntry> entries;
+        IReadOnlyList<ExtensionEntry> entries = [];
+        IReadOnlyList<ExtensionArchiveInfo> archives = [];
+        var sourceStatus = string.Empty;
         try
         {
+            if (_reference)
+            {
+                var folder = _library.Directory;
+                if (!Directory.EnumerateFiles(folder, "*.jar").Any())
+                {
+                    sourceStatus = Strings.ExtensionsSourceNoArchives;
+                    var child = Path.Combine(folder, "extensions");
+                    try
+                    {
+                        if (Directory.Exists(child) && Directory.EnumerateFiles(child, "*.jar").Any())
+                            sourceStatus += " " + string.Format(Strings.ExtensionsSourceNestedArchives, child);
+                    }
+                    catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+                    {
+                        _session.Log("Could not inspect extension subfolder: " + failure.Message);
+                    }
+                }
+            }
+
             entries = _library.Entries();
+            archives = VersionGroup.Scan(_library.Directory);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
             _session.Log("Could not read extensions: " + failure.Message);
-            entries = Array.Empty<ExtensionEntry>();
+            if (_reference)
+                sourceStatus = string.Format(Strings.CustomExtensionsReadFailed, _library.Directory, failure.Message);
         }
 
-        var archives = VersionGroup.Scan(_library.Directory);
         var counts = archives
             .Where(item => item.Id is not null)
             .GroupBy(item => item.Id!, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        return new InstalledSnapshot(entries, counts);
+        IReadOnlyDictionary<string, ExtensionNote> notes;
+        try
+        {
+            notes = ExtensionNotes.Read();
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _session.Log("Could not read extension notes: " + failure.Message);
+            notes = new Dictionary<string, ExtensionNote>();
+        }
+
+        var importedTimes = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            if (entry.Source is not { } path) continue;
+            try
+            {
+                var archive = new FileInfo(path);
+                if (archive.Exists) importedTimes[path] = archive.LastWriteTime;
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                _session.Log("Could not read extension timestamp: " + failure.Message);
+            }
+        }
+        return new InstalledSnapshot(entries, counts, notes, importedTimes, sourceStatus);
     }
 
     private void ApplySnapshot(InstalledSnapshot snapshot)
     {
         _snapshot = snapshot;
+        SourceFolderStatus.Text = snapshot.SourceStatus;
+        SourceFolderStatus.Visibility = snapshot.SourceStatus.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderInstalled();
         UpdateInstalledNotice();
     }
@@ -128,32 +186,84 @@ public partial class InstalledExtensionsView : UserControl
         }
 
         _installed.Clear();
-        foreach (var entry in _snapshot.Entries
-                     .Where(entry => (!_global || entry.Source is not null) && MatchesInstalled(entry))
-                     .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-                     .ThenBy(entry => entry.Version, StringComparer.OrdinalIgnoreCase))
-        {
-            var count = entry.Id is not null && _snapshot.Counts.TryGetValue(entry.Id, out var value)
-                ? value
-                : 1;
-            _installed.Add(new ExtensionItem(entry, count, _global, _reference));
-        }
+        var rows = _snapshot.Entries.Where(entry => !_global || entry.Source is not null)
+            .Select(entry =>
+            {
+                var count = entry.Id is not null && _snapshot.Counts.TryGetValue(entry.Id, out var value)
+                    ? value : 1;
+                _snapshot.Notes.TryGetValue(ExtensionNotes.Key(_library.Directory, entry), out var note);
+                DateTime? imported = entry.Source is not null && _snapshot.ImportedTimes.TryGetValue(entry.Source, out var time)
+                    ? time : null;
+                return new ExtensionItem(entry, count, _global, _reference, note, imported);
+            });
+        foreach (var row in rows.Where(MatchesInstalled)
+                     .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
+                     .ThenBy(row => row.Version, StringComparer.OrdinalIgnoreCase))
+            _installed.Add(row);
 
-        InstalledEmptyText.Visibility = _installed.Count == 0
+        InstalledEmptyText.Visibility = _installed.Count == 0 && _snapshot.SourceStatus.Length == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
 
-    private bool MatchesInstalled(ExtensionEntry entry)
-    {
-        if (_installedQuery.Length == 0)
-        {
-            return true;
-        }
+    private bool MatchesInstalled(ExtensionItem item) =>
+        _installedQuery.Length == 0
+        || Contains(item.Name, _installedQuery)
+        || Contains(item.Id, _installedQuery)
+        || Contains(item.Description, _installedQuery)
+        || Contains(item.OriginalName, _installedQuery)
+        || Contains(item.OriginalDescription, _installedQuery);
 
-        return Contains(entry.Name, _installedQuery)
-               || Contains(entry.Id, _installedQuery)
-               || Contains(entry.Description, _installedQuery);
+    private async void EditNoteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: ExtensionItem item }) return;
+
+        var name = new Wpf.Ui.Controls.TextBox
+        {
+            Text = item.Note?.Name ?? string.Empty,
+            PlaceholderText = item.OriginalName,
+        };
+        var description = new Wpf.Ui.Controls.TextBox
+        {
+            Text = item.Note?.Description ?? string.Empty,
+            PlaceholderText = item.OriginalDescription,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 92,
+            MaxHeight = 160,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        var fields = new StackPanel { Width = 300 };
+        fields.Children.Add(new Label { Content = Strings.ExtensionsNoteName, Target = name });
+        fields.Children.Add(name);
+        fields.Children.Add(new Label { Content = Strings.ExtensionsNoteDescription, Target = description });
+        fields.Children.Add(description);
+
+        try
+        {
+            var dialog = new Wpf.Ui.Controls.ContentDialog
+            {
+                Title = Strings.ExtensionsEditNote,
+                Content = fields,
+                PrimaryButtonText = Strings.CommonConfirm,
+                CloseButtonText = Strings.CommonCancel,
+            };
+            if (await FluentDialogs.ShowAsync(_window, dialog) != Wpf.Ui.Controls.ContentDialogResult.Primary) return;
+
+            var key = ExtensionNotes.Key(_library.Directory, item.Entry);
+            var note = new ExtensionNote(name.Text.Trim(), description.Text.Trim());
+            var notes = await Task.Run(() => ExtensionNotes.Save(key, note));
+            if (_snapshot is not null)
+            {
+                _snapshot = _snapshot with { Notes = notes };
+                RenderInstalled();
+            }
+            if (_refreshRunning) RefreshInstalled();
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            ShowError(failure.Message);
+        }
     }
 
     private void UpdateInstalledNotice()
@@ -241,7 +351,7 @@ public partial class InstalledExtensionsView : UserControl
 
         if (_snapshot is not null)
         {
-            _snapshot = new InstalledSnapshot(entries, _snapshot.Counts);
+            _snapshot = _snapshot with { Entries = entries };
         }
 
         var bySource = entries
@@ -496,7 +606,7 @@ public partial class InstalledExtensionsView : UserControl
     {
         try
         {
-            Directory.CreateDirectory(_library.Directory);
+            if (!_reference) Directory.CreateDirectory(_library.Directory);
             Process.Start(new ProcessStartInfo
             {
                 FileName = _library.Directory,
@@ -517,5 +627,8 @@ public partial class InstalledExtensionsView : UserControl
 
     private sealed record InstalledSnapshot(
         IReadOnlyList<ExtensionEntry> Entries,
-        IReadOnlyDictionary<string, int> Counts);
+        IReadOnlyDictionary<string, int> Counts,
+        IReadOnlyDictionary<string, ExtensionNote> Notes,
+        IReadOnlyDictionary<string, DateTime> ImportedTimes,
+        string SourceStatus);
 }

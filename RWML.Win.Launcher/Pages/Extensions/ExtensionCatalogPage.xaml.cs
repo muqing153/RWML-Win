@@ -29,6 +29,8 @@ public sealed partial class ExtensionCatalogPage : UserControl
     private bool _browseLoaded;
     private string _browseQuery = string.Empty;
     private int _updates;
+    private IReadOnlyList<BrowseItem> _browseRows = [];
+    private sealed record CategoryFilter(string Label, string? Value);
 
     public ExtensionCatalogPage(LauncherSession session, MainWindow window)
     {
@@ -144,6 +146,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
             _catalog = null;
             _displayCatalog = null;
             _browseLoaded = false;
+            _browseRows = [];
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
@@ -155,6 +158,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
             _catalog = null;
             _displayCatalog = null;
             _browseLoaded = false;
+            _browseRows = [];
             _browse.Clear();
             _updates = 0;
             UpdatesText.Text = string.Empty;
@@ -184,7 +188,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
 
         var rows = new List<BrowseItem>();
         foreach (var entry in _displayCatalog.BrowseEntries()
-                     .Where(entry => entry.Supports("jvm") && MatchesBrowse(entry)))
+                     .Where(entry => entry.Supports("jvm")))
         {
             var installed = InstalledVersion(defaultTarget, entry.Id);
             var stable = _catalog.Find(entry.Id);
@@ -195,17 +199,44 @@ public sealed partial class ExtensionCatalogPage : UserControl
                 supported, release?.Version, HasUpdate(defaultTarget, release)));
         }
 
-        _browse.Clear();
-        foreach (var row in rows.OrderByDescending(row => row.HasUpdate)
-                     .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase))
-        {
-            _browse.Add(row);
-        }
+        _browseRows = rows.OrderByDescending(row => row.HasUpdate)
+            .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+        var selectedCategory = BrowseCategoryFilter.SelectedValue as string;
+        var categories = rows.SelectMany(row => row.Entry.Categories)
+            .Where(category => !string.IsNullOrWhiteSpace(category))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(category => category, StringComparer.CurrentCultureIgnoreCase)
+            .Select(category => new CategoryFilter(category, category)).ToArray();
+        BrowseCategoryFilter.ItemsSource = new[] { new CategoryFilter(Strings.ExtensionsFilterAll, null) }.Concat(categories);
+        BrowseCategoryFilter.SelectedItem = categories.FirstOrDefault(category =>
+            string.Equals(category.Value, selectedCategory, StringComparison.OrdinalIgnoreCase));
+        if (BrowseCategoryFilter.SelectedIndex < 0) BrowseCategoryFilter.SelectedIndex = 0;
 
         UpdatesText.Text = _updates > 0
             ? string.Format(Strings.ExtensionsUpdatesAvailable, _updates)
             : Strings.ExtensionsNoUpdates;
         UpdateAllButton.IsEnabled = !_busy && _updates > 0;
+        ApplyBrowseFilters();
+    }
+
+    private void ApplyBrowseFilters()
+    {
+        if (_displayCatalog is null || BrowseCategoryFilter is null || BrowseStatusFilter is null) return;
+        var category = BrowseCategoryFilter.SelectedValue as string;
+        var status = BrowseStatusFilter.SelectedIndex;
+        _browse.Clear();
+        foreach (var row in _browseRows.Where(row => MatchesBrowse(row.Entry)
+                     && (category is null || row.Entry.Categories.Contains(category, StringComparer.OrdinalIgnoreCase))
+                     && (status switch
+                     {
+                         1 => row.InstalledVersion is not null,
+                         2 => row.InstalledVersion is null,
+                         3 => row.HasUpdate,
+                         _ => true,
+                     })))
+            _browse.Add(row);
+
         if (_browse.Count == 0)
         {
             BrowseStatus.Text = Strings.ExtensionsBrowseEmpty;
@@ -233,8 +264,10 @@ public sealed partial class ExtensionCatalogPage : UserControl
     private void BrowseSearchChanged(object sender, TextChangedEventArgs e)
     {
         _browseQuery = BrowseSearch.Text.Trim();
-        RebuildBrowse();
+        ApplyBrowseFilters();
     }
+
+    private void BrowseFilterChanged(object sender, SelectionChangedEventArgs e) => ApplyBrowseFilters();
 
     private void InstallClick(object sender, RoutedEventArgs e)
     {
@@ -415,6 +448,8 @@ public sealed partial class ExtensionCatalogPage : UserControl
     private void SetBusy(bool busy)
     {
         BrowseSearch.IsEnabled = !busy;
+        BrowseStatusFilter.IsEnabled = !busy;
+        BrowseCategoryFilter.IsEnabled = !busy;
         BrowseRefreshButton.IsEnabled = !busy;
         BrowseList.IsEnabled = !busy;
         UpdateAllButton.IsEnabled = !busy && _updates > 0;

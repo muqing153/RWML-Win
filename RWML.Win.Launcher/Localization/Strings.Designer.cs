@@ -848,6 +848,28 @@ namespace Rwml.Win.Launcher.Localization {
             }
         }
 
+        public static string ExtensionsSourceNoArchives => ResourceManager.GetString("ExtensionsSourceNoArchives", resourceCulture);
+
+        public static string ExtensionsSourceNestedArchives => ResourceManager.GetString("ExtensionsSourceNestedArchives", resourceCulture);
+
+        public static string ExtensionsFilterStatus => ResourceManager.GetString("ExtensionsFilterStatus", resourceCulture);
+
+        public static string ExtensionsFilterCategory => ResourceManager.GetString("ExtensionsFilterCategory", resourceCulture);
+
+        public static string ExtensionsFilterAll => ResourceManager.GetString("ExtensionsFilterAll", resourceCulture);
+
+        public static string ExtensionsFilterInstalled => ResourceManager.GetString("ExtensionsFilterInstalled", resourceCulture);
+
+        public static string ExtensionsFilterUpdates => ResourceManager.GetString("ExtensionsFilterUpdates", resourceCulture);
+
+        public static string ExtensionsEditNote => ResourceManager.GetString("ExtensionsEditNote", resourceCulture);
+
+        public static string ExtensionsNoteName => ResourceManager.GetString("ExtensionsNoteName", resourceCulture);
+
+        public static string ExtensionsNoteDescription => ResourceManager.GetString("ExtensionsNoteDescription", resourceCulture);
+
+        public static string ExtensionsImportedAt => ResourceManager.GetString("ExtensionsImportedAt", resourceCulture);
+
         public static string LauncherElevationFailed => ResourceManager.GetString("LauncherElevationFailed", resourceCulture);
 
         public static string CustomExtensionDirectory => ResourceManager.GetString("CustomExtensionDirectory", resourceCulture);

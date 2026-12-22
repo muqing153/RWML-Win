@@ -985,4 +985,37 @@ Java: {3}</value>
   <data name="LauncherElevationFailed" xml:space="preserve">
     <value>Could not restart RWML-Win with administrator privileges.</value>
   </data>
+  <data name="ExtensionsFilterStatus" xml:space="preserve">
+    <value>Installation status</value>
+  </data>
+  <data name="ExtensionsFilterCategory" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="ExtensionsFilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ExtensionsFilterInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="ExtensionsFilterUpdates" xml:space="preserve">
+    <value>Updates available</value>
+  </data>
+  <data name="ExtensionsEditNote" xml:space="preserve">
+    <value>Edit display notes</value>
+  </data>
+  <data name="ExtensionsNoteName" xml:space="preserve">
+    <value>Name note</value>
+  </data>
+  <data name="ExtensionsNoteDescription" xml:space="preserve">
+    <value>Description note</value>
+  </data>
+  <data name="ExtensionsImportedAt" xml:space="preserve">
+    <value>Imported {0:g}</value>
+  </data>
+  <data name="ExtensionsSourceNoArchives" xml:space="preserve">
+    <value>This folder contains no JAR files.</value>
+  </data>
+  <data name="ExtensionsSourceNestedArchives" xml:space="preserve">
+    <value>JAR files were found in {0}. Select that subfolder as the extension source.</value>
+  </data>
 </root>

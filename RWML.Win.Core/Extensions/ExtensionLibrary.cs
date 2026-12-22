@@ -460,6 +460,7 @@ public sealed partial class ExtensionLibrary
                 throw new IOException("The destination is occupied by another archive: " + target);
             }
 
+            File.SetLastWriteTimeUtc(temporary, DateTime.UtcNow);
             File.Move(temporary, target);
             ExtensionDescriptorReader.Invalidate(target);
         }

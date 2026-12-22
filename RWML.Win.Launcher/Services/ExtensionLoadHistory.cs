@@ -11,7 +11,7 @@ internal sealed class ExtensionLoadHistory
 {
     private readonly string _path;
     private readonly Action<string> _log;
-    private History _history = new(null, LoadState.Unknown, new(StringComparer.Ordinal));
+    private volatile History _history = new(null, LoadState.Unknown, new(StringComparer.Ordinal));
 
     private sealed record History(string? Configuration, LoadState Result, Dictionary<string, bool> Archives);
 
@@ -72,8 +72,11 @@ internal sealed class ExtensionLoadHistory
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(configuration)));
     }
 
-    public LoadState ResultFor(string configuration) =>
-        _history.Configuration == configuration ? _history.Result : LoadState.Unknown;
+    public LoadState ResultFor(string configuration)
+    {
+        var history = _history;
+        return history.Configuration == configuration ? history.Result : LoadState.Unknown;
+    }
 
     public LoadState State(ExtensionEntry entry)
     {
@@ -88,7 +91,7 @@ internal sealed class ExtensionLoadHistory
         IEnumerable<(ExtensionEntry Entry, string Key)> snapshot,
         IReadOnlyList<string> loaded, IReadOnlyList<string> problems)
     {
-        _history = _history with { Configuration = configuration, Result = result };
+        var archives = new Dictionary<string, bool>(_history.Archives, StringComparer.Ordinal);
         foreach (var (entry, key) in snapshot)
         {
             if (!Enabled(entry)) continue;
@@ -96,13 +99,15 @@ internal sealed class ExtensionLoadHistory
                 || message.Contains("{" + entry.Id + "=", StringComparison.Ordinal)
                 || message.Contains(", " + entry.Id + "=", StringComparison.Ordinal)
                 || (entry.FileName.Length > 0 && message.Contains(entry.FileName, StringComparison.OrdinalIgnoreCase))))
-                _history.Archives[key] = false;
+                archives[key] = false;
             else if (loaded.Contains(entry.Id!) || (result == LoadState.Passed && loaded.Count == 0))
-                _history.Archives[key] = true;
+                archives[key] = true;
         }
+        var history = new History(configuration, result, archives);
+        _history = history;
         try
         {
-            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(_history));
+            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(history));
             File.Move(_path + ".tmp", _path, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

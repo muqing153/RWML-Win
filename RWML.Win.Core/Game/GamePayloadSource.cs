@@ -346,15 +346,9 @@ public static class GamePayloadSource
 
     private static string CacheDirectory(string version)
     {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(root))
-        {
-            root = Path.Combine(Path.GetTempPath(), "RWML-Win");
-        }
-
         var safe = string.Concat(version.Select(character =>
             Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
-        return Path.Combine(root, "RWML-Win", "payloads", safe);
+        return Path.Combine(Config.LauncherSettings.DataRoot, "payloads", safe);
     }
 
     private static string? Text(JsonElement element, string name) =>

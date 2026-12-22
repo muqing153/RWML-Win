@@ -714,6 +714,18 @@ Java：{3}</value>
   <data name="AddGame" xml:space="preserve">
     <value>添加游戏</value>
   </data>
+  <data name="CloneGame" xml:space="preserve">
+    <value>克隆游戏</value>
+  </data>
+  <data name="CloneGameConfirm" xml:space="preserve">
+    <value>要在 {1} 创建「{0}」的独立副本吗？存档、设置、拓展、引擎和启动器文件会分别复制；为节省空间，大型只读游戏资源会共享。</value>
+  </data>
+  <data name="CloneGameDefaultName" xml:space="preserve">
+    <value>{0}（副本）</value>
+  </data>
+  <data name="CloneGameDestination" xml:space="preserve">
+    <value>选择游戏副本的上级文件夹</value>
+  </data>
   <data name="GameLibrary" xml:space="preserve">
     <value>游戏库</value>
   </data>
@@ -962,5 +974,15 @@ Java：{3}</value>
   </data>
   <data name="RwxLauncherLimits" xml:space="preserve">
     <value>启动器使用 RWX 自带的运行时。RWX 不支持安装 RWML 引擎、配置启动器 Java、接入 Steam 启动或安装与共享 RWML 扩展。请在 RWX 内管理模组。</value>
+  </data>
+  <data name="CustomExtensionDirectory" xml:space="preserve">
+    <value>自定义目录</value>
+  </data>
+  <data name="CustomExtensionsReadFailed" xml:space="preserve">
+    <value>无法读取“{0}”中的拓展。请确认当前 Windows 帐户可以列出目录并读取其中的 JAR 文件，或选择其他目录。
+{1}</value>
+  </data>
+  <data name="LauncherElevationFailed" xml:space="preserve">
+    <value>无法以管理员权限重新启动 RWML-Win。</value>
   </data>
 </root>

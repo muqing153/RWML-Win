@@ -17,12 +17,15 @@ namespace Rwml.Win.Launcher.Services;
 public sealed class LauncherSession : IDisposable
 {
     private readonly LauncherLog _log;
-    private ExtensionLibrary? _globalReference;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ExtensionLibrary> _references =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    internal bool UsesGlobalExtensions => LauncherSettings.Load().FindGame(GameDirectory)?.UseGlobalExtensions == true;
-    internal ExtensionLibrary GlobalReference => _globalReference ??= CreateLibrary(
-        LauncherSettings.GlobalExtensionDirectory, DataDirectory, Library.State);
-    internal ExtensionLibrary ActiveLibrary => UsesGlobalExtensions ? GlobalReference : Library;
+    internal ExtensionLibrary ActiveLibrary => LibraryFor(LauncherSettings.Load().FindGame(GameDirectory));
+
+    internal ExtensionLibrary LibraryFor(GameProfile? profile) =>
+        profile?.ExtensionDirectoryOverride is { } directory
+            ? _references.GetOrAdd(directory, path => CreateLibrary(path, DataDirectory, Library.State))
+            : Library;
 
     private LauncherSession(string gameDirectory,
         bool sessionMode, bool managerMode, bool noLauncherMode,
@@ -186,7 +189,6 @@ public sealed class LauncherSession : IDisposable
         var gameDirectory = ResolveGameDirectory(explicitDirectory, executable, sessionMode, noLauncherMode);
         var session = new LauncherSession(gameDirectory, sessionMode, managerMode, noLauncherMode,
             forwarded, []);
-        LauncherCulture.Apply(session.LanguagePreference.Language);
         session.ActivateEngineVersion();
         // Explorer passes absolute file paths when files are dropped onto the executable.
         // Require an archive-only invocation so paths used as game option values stay intact.

@@ -22,7 +22,8 @@ namespace Rwml.Win.Launcher;
 public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 {
     private LauncherSession _session;
-    private readonly List<LauncherSession> _gameSessions = [];
+    private readonly List<(string Directory, Task<LauncherSession> Session)> _gameSessions = [];
+    private bool _closed;
     private readonly Dictionary<string, UserControl> _pages = new(StringComparer.Ordinal);
     private bool _handlingArchiveDrop;
     private LauncherTheme _theme;
@@ -31,14 +32,14 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     private DispatcherOperation? _appearanceUpdate;
     private (ApplicationTheme Theme, WindowBackdropType Backdrop, Color Accent)? _appliedAppearance;
 
-    public MainWindow(LauncherSession session, bool steamPlay = false)
+    public MainWindow(LauncherSession session, LauncherSettings settings, bool steamPlay = false)
     {
         _session = session;
         SteamPlay = steamPlay;
         _languagePreference = session.LanguagePreference;
         InitializeComponent();
         WindowChrome.ContentTemplate = (DataTemplate)FindResource("WindowTitleBarTemplate");
-        ApplyAppearance(LauncherSettings.Load());
+        ApplyAppearance(settings);
         ApplyLanguage();
         RootNavigation.SetPageProviderService(this);
         RootNavigation.ApplyTemplate();
@@ -74,7 +75,8 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     protected override void OnClosed(EventArgs e)
     {
         _appearanceUpdate?.Abort();
-        foreach (var session in _gameSessions) session.Dispose();
+        _closed = true;
+        foreach (var (_, session) in _gameSessions) _ = DisposeGameSessionAsync(session);
         if (_appearanceSource is { IsDisposed: false } source)
             source.RemoveHook(WatchAppearance);
         base.OnClosed(e);
@@ -172,22 +174,33 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     internal LanguagePreference LanguagePreference => _languagePreference;
     private readonly LanguagePreference _languagePreference;
 
-    internal LauncherSession GetGameSession(GameProfile game)
+    internal Task<LauncherSession> GetGameSessionAsync(GameProfile game)
     {
-        if (LauncherSettings.SameDirectory(game.Directory, _session.GameDirectory)) return _session;
-        var existing = _gameSessions.FirstOrDefault(session =>
-            LauncherSettings.SameDirectory(game.Directory, session.GameDirectory));
-        if (existing is not null) return existing;
+        if (_closed) return Task.FromCanceled<LauncherSession>(new CancellationToken(canceled: true));
+        if (LauncherSettings.SameDirectory(game.Directory, _session.GameDirectory)) return Task.FromResult(_session);
+        var index = _gameSessions.FindIndex(item => LauncherSettings.SameDirectory(game.Directory, item.Directory));
+        if (index >= 0)
+        {
+            var existing = _gameSessions[index].Session;
+            if (!existing.IsFaulted) return existing;
+            _gameSessions.RemoveAt(index);
+        }
 
-        var session = _session.ForGame(game.Directory);
-        _gameSessions.Add(session);
+        var session = Task.Run(() => _session.ForGame(game.Directory));
+        _gameSessions.Add((game.Directory, session));
         return session;
     }
 
-    internal void RefreshExtensionSections()
+    private static async Task DisposeGameSessionAsync(Task<LauncherSession> pending)
+    {
+        try { (await pending.ConfigureAwait(false)).Dispose(); }
+        catch (Exception) when (pending.IsFaulted) { }
+    }
+
+    internal async void RefreshExtensionSections()
     {
         if (_pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsLoaded: true } page)
-            page.LoadSections();
+            await page.LoadSectionsAsync();
     }
 
     public void Navigate(string key) => RootNavigation.Navigate(key);
@@ -293,10 +306,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
         Title = Strings.LauncherTitle;
         WindowChrome.Content = Title;
-        BrandTitle.Text = Strings.LauncherBrandName;
-        BrandSubtitle.Text = Strings.NativeWindowsLauncher;
-        SidebarVersion.Text = "RWML Win " + _session.WrapperVersion;
-
         LaunchNav.Content = Strings.Play;
         ExtensionsNav.Content = Strings.ExtensionsTitle;
         ExtensionCatalogNav.Content = Strings.ExtensionCatalog;
@@ -307,6 +316,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     object? INavigationViewPageProvider.GetPage(Type pageType)
     {
         var item = RootNavigation.MenuItems.OfType<NavigationViewItem>()
+            .Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>())
             .FirstOrDefault(item => item.TargetPageType == pageType);
         if (item is null) return null;
         var key = item.TargetPageTag;

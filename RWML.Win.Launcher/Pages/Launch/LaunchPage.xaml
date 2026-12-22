@@ -157,7 +157,14 @@
                                   AutomationProperties.Name="{x:Static loc:Strings.ExtensionSource}">
                             <ComboBoxItem Content="{x:Static loc:Strings.LocalExtensions}" />
                             <ComboBoxItem Content="{x:Static loc:Strings.GlobalExtensions}" />
+                            <ComboBoxItem Content="{x:Static loc:Strings.CustomExtensionDirectory}" />
                         </ComboBox>
+                        <DockPanel x:Name="CustomExtensionsPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                            <ui:Button x:Name="BrowseExtensionsButton" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                       Content="{x:Static loc:Strings.ChooseFolder}" Click="BrowseExtensionsClick" />
+                            <TextBox x:Name="CustomExtensionsPath" IsReadOnly="True"
+                                     AutomationProperties.Name="{x:Static loc:Strings.CustomExtensionDirectory}" />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
                 <Border x:Name="JavaCard" Style="{StaticResource Card}" Margin="{StaticResource SectionTopSpacing}">

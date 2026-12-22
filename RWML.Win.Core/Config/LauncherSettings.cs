@@ -1,9 +1,16 @@
 using Rwml.Win.Core.Properties;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace Rwml.Win.Core.Config;
 
-public sealed record GameProfile(string Name, string Directory, string? JavaHome = null, bool UseGlobalExtensions = false, bool IsRwx = false);
+public sealed record GameProfile(string Name, string Directory, string? JavaHome = null, bool UseGlobalExtensions = false, bool IsRwx = false,
+    string? CustomExtensionDirectory = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ExtensionDirectoryOverride => !string.IsNullOrWhiteSpace(CustomExtensionDirectory)
+        ? CustomExtensionDirectory : UseGlobalExtensions ? LauncherSettings.GlobalExtensionDirectory : null;
+}
 
 public enum LauncherTheme { System, Light, Dark }
 
@@ -17,6 +24,8 @@ public sealed class LauncherSettings
     private const string Key = "gameDirectory";
     private static readonly bool IsInstalled = File.Exists(Path.Combine(AppContext.BaseDirectory, "installed-layout.txt"));
 
+    private static readonly Lazy<string> RuntimeDataRoot = new(ResolveDataRoot);
+
     public bool KeepLauncherOpen { get; set; }
 
     public LauncherTheme Theme { get; set; }
@@ -28,7 +37,7 @@ public sealed class LauncherSettings
     public List<GameProfile> Games { get; private set; } = [];
     public string? GlobalJavaHome { get; set; }
 
-    public static string DataRoot => IsInstalled ? UserDataRoot : AppContext.BaseDirectory;
+    public static string DataRoot => RuntimeDataRoot.Value;
     public const string GlobalExtensionDirectoryKey = "Rwml.Win.GlobalExtensionDirectory";
 
     public static string GlobalExtensionDirectory =>
@@ -69,25 +78,87 @@ public sealed class LauncherSettings
 
     private static string UserDataRoot => Path.Combine(LocalAppDataRoot, "RWML-Win");
 
+    private static string ResolveDataRoot()
+    {
+        if (!IsInstalled)
+            return AppContext.BaseDirectory;
+
+        var destination = AppContext.BaseDirectory;
+        var migrated = Path.Combine(destination, ".legacy-data-imported");
+        if (File.Exists(migrated)) return destination;
+
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (identity.User is { } user)
+            {
+                var previousProfile = Path.Combine(destination, "data", user.Value);
+                ImportLegacyData(previousProfile, destination);
+            }
+
+            ImportLegacyData(UserDataRoot, destination);
+            using var marker = File.Open(migrated, FileMode.OpenOrCreate);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        {
+            // Keep the source intact and allow a subsequent launch to retry the import.
+        }
+
+        return destination;
+    }
+
+    private static void ImportLegacyData(string source, string destination)
+    {
+        foreach (var file in new[]
+        {
+            "launcher.properties", "extension-state.properties", "repository.properties", "language.txt",
+            "rwml-win.log", "rwml-win.log.1", "launcher-error.log",
+        })
+            CopyLegacyFile(Path.Combine(source, file), Path.Combine(destination, file));
+
+        foreach (var name in new[] { "extensions", "extensions-backup" })
+        {
+            var oldDirectory = Path.Combine(source, name);
+            if (!Directory.Exists(oldDirectory)) continue;
+            var newDirectory = Directory.CreateDirectory(Path.Combine(destination, name));
+            foreach (var file in Directory.EnumerateFiles(oldDirectory))
+                CopyLegacyFile(file, Path.Combine(newDirectory.FullName, Path.GetFileName(file)));
+        }
+    }
+
+    private static void CopyLegacyFile(string source, string destination)
+    {
+        if (!File.Exists(source) || File.Exists(destination)) return;
+        var staged = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.Copy(source, staged);
+            // File.Copy preserves the read-only attribute on Windows.
+            File.SetAttributes(staged, File.GetAttributes(staged) & ~FileAttributes.ReadOnly);
+            File.Move(staged, destination);
+        }
+        catch (IOException) when (File.Exists(destination))
+        {
+            // A concurrent launcher already imported this file.
+        }
+        finally
+        {
+            File.Delete(staged);
+        }
+    }
+
     private static void MigrateLegacyFile()
     {
         try
         {
-            if (File.Exists(FilePath))
-            {
-                return;
-            }
-
+            if (File.Exists(FilePath)) return;
             var oldFile = IsInstalled
                 ? Path.Combine(LocalAppDataRoot, "Programs", "RWML-Win", "launcher.properties")
                 : Path.Combine(UserDataRoot, "launcher.properties");
-            if (!File.Exists(oldFile))
-            {
-                return;
-            }
-
+            if (!File.Exists(oldFile)) return;
             Directory.CreateDirectory(DataRoot);
-            File.Copy(oldFile, FilePath);
+            CopyLegacyFile(oldFile, FilePath);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {

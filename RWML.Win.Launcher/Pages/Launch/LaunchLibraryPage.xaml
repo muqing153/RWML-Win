@@ -27,7 +27,10 @@
         <ScrollViewer x:Name="GameListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
             <StackPanel x:Name="GameCards" Style="{StaticResource ScrollablePageContent}" />
         </ScrollViewer>
-        <TextBlock x:Name="EmptyGamesMessage" Grid.Row="1" Text="{x:Static loc:Strings.DetectGamesEmptyHint}"
+        <TextBlock x:Name="LoadingGamesMessage" Grid.Row="1" Text="{x:Static loc:Strings.LauncherLoading}"
+                   Style="{StaticResource BodySecondary}" Visibility="Collapsed"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <TextBlock x:Name="EmptyGamesMessage" Visibility="Collapsed" Grid.Row="1" Text="{x:Static loc:Strings.DetectGamesEmptyHint}"
                    Style="{StaticResource BodySecondary}" TextAlignment="Center" TextWrapping="Wrap"
                    HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" />
     </Grid>

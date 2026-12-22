@@ -11,7 +11,7 @@
 
 启动器的「设置 → 启动器更新」可检查正式发行版并打开下载页面。更新 EXE 版前，关闭游戏和启动器，再运行新版安装程序。已有安装时，向导通常会沿用上次选择的安装目录。
 
-如果从旧的按用户安装版本迁移，新版首次启动时会在缺少用户配置的情况下尝试从 `%LOCALAPPDATA%\Programs\RWML-Win` 迁移 `launcher.properties`。全局扩展可手动将旧目录下的 `extensions\` 复制到 `%LOCALAPPDATA%\RWML-Win\extensions\`。确认新版设置和扩展后，可以卸载旧版。[运行时数据](runtime-data.md)
+升级后首次启动会将旧数据复制到程序所在目录，保留原有文件和目标目录中的现有文件。旧数据可能位于安装目录下的 `data` 子目录或 `%LOCALAPPDATA%\RWML-Win`。如果仍缺少配置，还会尝试从早期按用户安装版本迁移 `launcher.properties`。[运行时数据](runtime-data.md)
 
 ## 卸载
 

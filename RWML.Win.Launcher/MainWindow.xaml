@@ -31,27 +31,20 @@
         </DataTemplate>
     </ui:FluentWindow.Resources>
 
-    <Grid Background="Transparent">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <ContentControl x:Name="WindowChrome" Grid.Row="0" HorizontalContentAlignment="Stretch" />
-
         <ui:NavigationView x:Name="RootNavigation" Grid.Row="1"
-                           PaneDisplayMode="Left" OpenPaneLength="232"
-                           IsPaneOpen="True" IsPaneVisible="True"
-                           IsPaneToggleVisible="False" IsBackButtonVisible="Collapsed"
-                           Transition="None">
-            <ui:NavigationView.PaneHeader>
-                <StackPanel Margin="16,16,16,12">
-                    <TextBlock x:Name="BrandTitle" Text="{x:Static loc:Strings.LauncherBrandName}"
-                               Style="{StaticResource SectionTitle}" />
-                    <TextBlock x:Name="BrandSubtitle" Text="{x:Static loc:Strings.NativeWindowsLauncher}"
-                               Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                </StackPanel>
-            </ui:NavigationView.PaneHeader>
+                           OpenPaneLength="236"
+                           IsPaneOpen="True"
+                           IsPaneToggleVisible="True"
+                           IsBackButtonVisible="Collapsed"
+                           IsTopSeparatorVisible="False"
+                           IsFooterSeparatorVisible="False">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem x:Name="LaunchNav" Content="{x:Static loc:Strings.Play}"
                                        TargetPageTag="launch" TargetPageType="{x:Type launchPages:LaunchLibraryPage}">
@@ -71,6 +64,8 @@
                         <ui:FontIcon Glyph="&#xE719;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem x:Name="SettingsNav" Content="{x:Static loc:Strings.Settings}"
                                        TargetPageTag="settings" TargetPageType="{x:Type generalPages:SettingsPage}">
                     <ui:NavigationViewItem.Icon>
@@ -83,12 +78,7 @@
                         <ui:FontIcon Glyph="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-            </ui:NavigationView.MenuItems>
-            <ui:NavigationView.PaneFooter>
-                <StackPanel Margin="16,12,16,16">
-                    <TextBlock x:Name="SidebarVersion" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-                </StackPanel>
-            </ui:NavigationView.PaneFooter>
+            </ui:NavigationView.FooterMenuItems>
         </ui:NavigationView>
 
         <ui:ContentDialogHost Grid.RowSpan="2" Panel.ZIndex="10" />

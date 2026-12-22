@@ -1,9 +1,13 @@
 using Rwml.Win.Launcher.Localization;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.Principal;
 using System.Windows;
 using System.Windows.Threading;
 
+using Rwml.Win.Core.Config;
 using Rwml.Win.Core.Game;
 using Rwml.Win.Core.Launch;
 using Rwml.Win.Launcher.Dialogs;
@@ -41,6 +45,51 @@ public partial class App : Application
             return false;
         }
         return true;
+    }
+
+    private static bool CanWriteStartupDirectory(string directory)
+    {
+        try
+        {
+            var probe = Path.Combine(directory, ".rwml-write-" + Guid.NewGuid().ToString("N") + ".tmp");
+            using var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+            return true;
+        }
+        catch (UnauthorizedAccessException) when (!IsAdministrator())
+        {
+            return false;
+        }
+    }
+
+    private static bool IsAdministrator()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
+    private static void RestartElevated(IReadOnlyList<string> arguments)
+    {
+        var executable = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "RWML.Launcher.exe");
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            WorkingDirectory = Environment.CurrentDirectory,
+        };
+        if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            start.ArgumentList.Add(typeof(App).Assembly.Location);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        try
+        {
+            using var process = Process.Start(start) ?? throw new IOException(Strings.LauncherElevationFailed);
+        }
+        catch (Win32Exception failure) when (failure.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException(Strings.LauncherElevationFailed, failure);
+        }
     }
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -123,7 +172,6 @@ public partial class App : Application
                 return;
             }
 
-            SteamEntry.LoadGlobalExtensionPath();
             var steamSession = LauncherSession.SteamLaunched(e.Args)
                 && !e.Args.Contains(LaunchService.ManagerFlag, StringComparer.OrdinalIgnoreCase);
             var monitorArgument = e.Args.FirstOrDefault(argument =>
@@ -140,12 +188,27 @@ public partial class App : Application
                 }
                 monitorId = steamMonitorId;
             }
-            else if (!steamPlay && !AcquireInstance(steamSession))
+
+            if (monitorId is null && !await Task.Run(() => CanWriteStartupDirectory(AppContext.BaseDirectory)))
+            {
+                RestartElevated(e.Args);
+                Shutdown(0);
+                return;
+            }
+
+            if (monitorId is null && !steamPlay && !await Task.Run(() => AcquireInstance(steamSession)))
             {
                 Shutdown(0);
                 return;
             }
-            _session = LauncherSession.Create(e.Args);
+            var startup = await Task.Run(() =>
+            {
+                SteamEntry.LoadGlobalExtensionPath();
+                var session = LauncherSession.Create(e.Args);
+                return (Session: session, Settings: LauncherSettings.Load());
+            });
+            _session = startup.Session;
+            LauncherCulture.Apply(_session.LanguagePreference.Language);
 
             if (monitorId is not null || (_session.NoLauncherMode && !steamPlay))
             {
@@ -158,7 +221,7 @@ public partial class App : Application
             }
 
             // A direct Steam Play request keeps its launcher process alive until the game exits.
-            var window = new MainWindow(_session, steamPlay);
+            var window = new MainWindow(_session, startup.Settings, steamPlay);
             MainWindow = window;
             window.Show();
             _listener = _activation is null ? null : ThreadPool.RegisterWaitForSingleObject(_activation, (_, _) =>
@@ -237,9 +300,7 @@ public partial class App : Application
 
         try
         {
-            var root = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "RWML-Win");
+            var root = LauncherSettings.DataRoot;
             Directory.CreateDirectory(root);
             File.AppendAllText(Path.Combine(root, "launcher-error.log"),
                 "[" + DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) + "] "

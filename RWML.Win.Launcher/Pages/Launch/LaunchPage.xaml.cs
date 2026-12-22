@@ -19,7 +19,10 @@ public partial class LaunchPage : UserControl
 {
     private readonly LauncherSession _session;
     private readonly MainWindow _window;
-    private readonly ExtensionLoadHistory? _history;
+    private ExtensionLoadHistory? _history;
+    private Task? _initialLoad;
+    private int _refreshRevision;
+    private bool _changingExtensionSource;
     private readonly string? _rwxDirectory;
     private readonly LaunchLibraryPage _owner;
     private bool _updatingExtensionSource;
@@ -28,7 +31,7 @@ public partial class LaunchPage : UserControl
     private bool _busy;
     private bool _changingSteamEntry;
     private SteamLaunchOptionsState _steamOptionsState;
-    internal bool IsActive => _busy || _changingSteamEntry || _changingEngine;
+    internal bool IsActive => _busy || _changingSteamEntry || _changingEngine || _changingExtensionSource;
     internal bool CanRemove => !IsActive;
     internal string GameDirectory => _rwxDirectory ?? _session.GameDirectory;
     internal bool IsRwx => _rwxDirectory is not null;
@@ -46,7 +49,6 @@ public partial class LaunchPage : UserControl
         _window = window;
         _owner = owner;
         _rwxDirectory = rwxDirectory;
-        if (!IsRwx) _history = new ExtensionLoadHistory(session.DataDirectory, session.Log);
         InitializeComponent();
         GameExpander.ContextMenu = owner.CreateGameMenu(GameDirectory);
         Loaded += OnLoaded;
@@ -63,35 +65,59 @@ public partial class LaunchPage : UserControl
             JavaCard.IsEnabled = false;
             JvmCard.IsEnabled = false;
 
-            var version = LaunchLibraryPage.ReadRwxVersion(GameDirectory);
+        }
+        else
+        {
+            _logTimer.Tick += (_, _) =>
+            {
+                if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
+                    UpdateLog(_activeLaunch.RecentLog);
+            };
+            ApplyLabels();
+            HeaderGamePath.Text = _session.GameDirectory;
+        }
+
+        IsEnabled = false;
+        StartHint.Text = Strings.LauncherLoading;
+    }
+
+    private async Task LoadGameDetailsAsync()
+    {
+        if (IsRwx)
+        {
+            var version = await Task.Run(() => LaunchLibraryPage.ReadRwxVersion(GameDirectory));
             HeaderGameVersion.Text = string.IsNullOrWhiteSpace(version) ? Strings.GameVersionUnknown
                 : string.Format(Strings.GameVersionLabel, version);
             UpdateStartAvailability();
+            IsEnabled = true;
             return;
         }
 
-        _logTimer.Tick += (_, _) =>
+        var details = await Task.Run(() =>
         {
-            if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
-                UpdateLog(_activeLaunch.RecentLog);
-        };
-        ApplyLabels();
-        LoadGameDetails();
-    }
-
-    private void LoadGameDetails()
-    {
-        if (!_session.HasGame) return;
-
-        var game = LauncherSettings.Load().FindGame(_session.GameDirectory);
-        GameTitle.Text = game?.Name ?? GameLocator.FolderName;
-        HeaderGamePath.Text = _session.GameDirectory;
-        _updatingExtensionSource = true;
-        ExtensionSourceBox.SelectedIndex = game?.UseGlobalExtensions == true ? 1 : 0;
-        _updatingExtensionSource = false;
-        DisplayGameJava(game);
-        JvmStatus.Text = string.Empty;
-        LoadJvm();
+            var settings = LauncherSettings.Load();
+            var game = settings.FindGame(_session.GameDirectory);
+            var home = FindDisplayedJava(game, settings);
+            var history = new ExtensionLoadHistory(_session.DataDirectory, _session.Log);
+            JvmSettings? jvm = null;
+            try { jvm = JvmSettings.Load(Path.Combine(_session.DataDirectory, JvmSettings.FileName)); }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                _session.Log("Could not read JVM options: " + failure.Message);
+            }
+            return (Game: game, Home: home, History: history, Jvm: jvm);
+        });
+        _history = details.History;
+        DisplayExtensionSource(details.Game);
+        DisplayGameJava(details.Game, details.Home);
+        if (details.Jvm is { } jvm)
+        {
+            MaxHeapBox.Text = jvm.MaximumHeap == 0 ? string.Empty : jvm.MaximumHeap.ToString();
+            InitialHeapBox.Text = jvm.InitialHeap == 0 ? string.Empty : jvm.InitialHeap.ToString();
+            StackBox.Text = jvm.ThreadStack == 0 ? string.Empty : jvm.ThreadStack.ToString();
+        }
+        await RefreshAllAsync(refreshInheritedJava: false);
+        IsEnabled = true;
     }
 
     internal void Expand() => GameExpander.IsExpanded = true;
@@ -102,37 +128,81 @@ public partial class LaunchPage : UserControl
         DefaultLabel.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ExtensionSourceChanged(object sender, SelectionChangedEventArgs e)
+    private void DisplayExtensionSource(GameProfile? game)
+    {
+        _updatingExtensionSource = true;
+        var custom = !string.IsNullOrWhiteSpace(game?.CustomExtensionDirectory);
+        ExtensionSourceBox.SelectedIndex = custom ? 2 : game?.UseGlobalExtensions == true ? 1 : 0;
+        CustomExtensionsPanel.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        CustomExtensionsPath.Text = game?.CustomExtensionDirectory ?? string.Empty;
+        _updatingExtensionSource = false;
+    }
+
+    private async void ExtensionSourceChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_updatingExtensionSource || ExtensionSourceBox.SelectedIndex < 0 || !_session.HasRwmlEngine) return;
-        var settings = LauncherSettings.Load();
-        var game = settings.FindGame(_session.GameDirectory);
+        await ChangeExtensionSourceAsync(ExtensionSourceBox.SelectedIndex);
+    }
+
+    private async void BrowseExtensionsClick(object sender, RoutedEventArgs e) =>
+        await ChangeExtensionSourceAsync(2);
+
+    private async Task ChangeExtensionSourceAsync(int source)
+    {
+        if (IsActive) return;
+        var game = LauncherSettings.Load().FindGame(_session.GameDirectory);
+        DisplayExtensionSource(game);
         if (game is null) return;
+        _changingExtensionSource = true;
+        _owner.UpdateStartAvailability();
         try
         {
-            settings.Games[settings.Games.IndexOf(game)] = game with
+            string? custom = null;
+            if (source == 2)
             {
-                UseGlobalExtensions = ExtensionSourceBox.SelectedIndex == 1,
-            };
+                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Strings.CustomExtensionDirectory };
+                if (game.CustomExtensionDirectory is { } previous) dialog.InitialDirectory = previous;
+                if (dialog.ShowDialog(_window) != true) return;
+                custom = Path.TrimEndingDirectorySeparator(dialog.FolderName);
+                try { await Task.Run(() => LaunchService.VerifyExtensionDirectoryReadable(custom)); }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    ShowError(string.Format(Strings.CustomExtensionsReadFailed, custom, failure.Message));
+                    return;
+                }
+            }
+
+            // Other settings may have changed while the folder picker or the read check was open.
+            var settings = LauncherSettings.Load();
+            game = settings.FindGame(_session.GameDirectory);
+            if (game is null) return;
+            var updated = game with { UseGlobalExtensions = source == 1, CustomExtensionDirectory = custom };
+            settings.Games[settings.Games.IndexOf(game)] = updated;
             settings.Save();
+            DisplayExtensionSource(updated);
+            await RefreshAllAsync();
+            _window.RefreshExtensionSections();
         }
         catch (Exception failure)
         {
-            _updatingExtensionSource = true;
-            ExtensionSourceBox.SelectedIndex = game.UseGlobalExtensions ? 1 : 0;
-            _updatingExtensionSource = false;
             ShowError(failure.Message);
-            return;
         }
-
-        RefreshAll();
+        finally
+        {
+            _changingExtensionSource = false;
+            _owner.UpdateStartAvailability();
+        }
     }
 
-    private void DisplayGameJava(GameProfile? game)
+    private static string? FindDisplayedJava(GameProfile? game, LauncherSettings settings) =>
+        game?.JavaHome ?? settings.GlobalJavaHome
+        ?? JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? JavaRuntime.BestSystemHome(required: 1);
+
+    private void DisplayGameJava(GameProfile? game) =>
+        DisplayGameJava(game, FindDisplayedJava(game, LauncherSettings.Load()));
+
+    private void DisplayGameJava(GameProfile? game, string? home)
     {
-        var settings = LauncherSettings.Load();
-        var home = game?.JavaHome ?? settings.GlobalJavaHome
-            ?? JavaRuntime.BestSystemHome() ?? JavaRuntime.CachedHome() ?? JavaRuntime.BestSystemHome(required: 1);
         UseGlobalJava.IsChecked = game?.JavaHome is null;
         GameJavaPath.IsReadOnly = UseGlobalJava.IsChecked == true;
         BrowseGameJavaButton.IsEnabled = !GameJavaPath.IsReadOnly;
@@ -277,33 +347,18 @@ public partial class LaunchPage : UserControl
         StartButton.Content = Strings.LauncherStart;
     }
 
-    private void LoadJvm()
-    {
-        var file = Path.Combine(_session.DataDirectory, JvmSettings.FileName);
-        try
-        {
-            var settings = JvmSettings.Load(file);
-            MaxHeapBox.Text = settings.MaximumHeap == 0 ? string.Empty : settings.MaximumHeap.ToString();
-            InitialHeapBox.Text = settings.InitialHeap == 0 ? string.Empty : settings.InitialHeap.ToString();
-            StackBox.Text = settings.ThreadStack == 0 ? string.Empty : settings.ThreadStack.ToString();
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-        {
-            _session.Log("Could not read JVM options: " + failure.Message);
-        }
-    }
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         AlignExpanderChevronToTop();
-        if (IsRwx)
+        if (_initialLoad is null)
         {
-            UpdateStartAvailability();
-            return;
+            await (_initialLoad = LoadGameDetailsAsync());
         }
-
-        RefreshInheritedJava();
-        if (!_busy) RefreshAll();
+        else if (!IsRwx && !IsActive)
+        {
+            await _initialLoad;
+            RefreshAll();
+        }
     }
 
     /// <summary>
@@ -323,17 +378,10 @@ public partial class LaunchPage : UserControl
 
     private void GameExpanded(object sender, RoutedEventArgs e)
     {
-        if (!IsRwx && ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && !_busy)
+        if (!IsRwx && ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && IsEnabled && !IsActive)
         {
-            RefreshInheritedJava();
             RefreshAll();
         }
-    }
-
-    private void RefreshInheritedJava()
-    {
-        if (UseGlobalJava.IsChecked == true)
-            DisplayGameJava(LauncherSettings.Load().FindGame(_session.GameDirectory));
     }
 
     internal void UpdateStartAvailability()
@@ -348,37 +396,80 @@ public partial class LaunchPage : UserControl
             return;
         }
 
+        ApplyStartAvailability(_session.HasGameExecutable, _session.HasRwmlEngine, HasEngineBackup());
+    }
+
+    private bool HasEngineBackup() => File.Exists(Path.Combine(GameDirectory, GameInstaller.BackupName));
+
+    private void ApplyStartAvailability(bool hasExecutable, bool hasEngine, bool hasBackup)
+    {
         var available = !IsActive;
         if (!_busy)
-            StartButton.IsEnabled = available && _session.HasGameExecutable;
-        var hasEngine = _session.HasRwmlEngine;
-        var hasBackup = File.Exists(Path.Combine(_session.GameDirectory, GameInstaller.BackupName));
-        ExtensionSourceBox.IsEnabled = available && hasEngine;
+            StartButton.IsEnabled = available && hasExecutable;
+        ExtensionSourceBox.IsEnabled = BrowseExtensionsButton.IsEnabled = available && hasEngine;
         InstallEngineButton.IsEnabled = available;
         RemoveEngineButton.IsEnabled = available && hasEngine && hasBackup;
         RemoveEngineButton.ToolTip = hasEngine && !hasBackup ? Strings.RwmlEngineBackupMissing : null;
         SteamEntrySwitch.IsEnabled = available && !_session.SessionMode;
     }
 
-    private void RefreshAll()
+    private async void RefreshAll() => await RefreshAllAsync();
+
+    private async Task RefreshAllAsync(bool refreshInheritedJava = true)
     {
-        var client = GameLocator.SteamClientForGame(_session.GameDirectory);
-        SteamEntryCard.Visibility = client is not null ? Visibility.Visible : Visibility.Collapsed;
-        _steamOptionsState = client is not null ? ReadSteamOptions(client) : SteamLaunchOptionsState.Unavailable;
+        var revision = ++_refreshRevision;
+        var history = _history!;
+        var useInheritedJava = refreshInheritedJava && UseGlobalJava.IsChecked == true;
+        var details = await Task.Run(() =>
+        {
+            var settings = LauncherSettings.Load();
+            var game = settings.FindGame(GameDirectory);
+            var client = GameLocator.SteamClientForGame(GameDirectory);
+            var steamState = client is not null ? ReadSteamOptions(client) : SteamLaunchOptionsState.Unavailable;
+            var java = _session.FindJavaHome();
+            var hasEngine = _session.HasRwmlEngine;
+            var hasExecutable = _session.HasGameExecutable;
+            var library = _session.LibraryFor(game);
+            string? extensionError = null;
+            IReadOnlyList<ExtensionEntry> entries = [];
+            if (hasEngine)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(game?.CustomExtensionDirectory))
+                        LaunchService.VerifyExtensionDirectoryReadable(library.Directory);
+                    entries = library.Entries();
+                }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    _session.Log("Could not read extensions: " + failure.Message);
+                    if (!string.IsNullOrWhiteSpace(game?.CustomExtensionDirectory))
+                        extensionError = string.Format(Strings.CustomExtensionsReadFailed, library.Directory, failure.Message);
+                }
+            }
+
+            var badges = ReadBadges(entries, java, library, history, hasExecutable);
+            return (Game: game, InheritedJava: useInheritedJava ? FindDisplayedJava(game, settings) : null,
+                HasSteam: client is not null, SteamState: steamState, Version: GameVersion.Read(GameDirectory),
+                HasEngine: hasEngine, EngineVersion: hasEngine ? _session.InstalledVersion : string.Empty,
+                HasExecutable: hasExecutable, HasBackup: HasEngineBackup(), NeedsVersion: library.VersionSelectionRequired,
+                ExtensionError: extensionError, Badges: badges);
+        });
+
+        if (revision != _refreshRevision || _busy) return;
+        SteamEntryCard.Visibility = details.HasSteam ? Visibility.Visible : Visibility.Collapsed;
+        _steamOptionsState = details.SteamState;
         SteamEntrySwitch.IsChecked = _steamOptionsState is SteamLaunchOptionsState.Configured
             or SteamLaunchOptionsState.DifferentRwmlCommand;
+        if (useInheritedJava && UseGlobalJava.IsChecked == true)
+            DisplayGameJava(details.Game, details.InheritedJava);
+        RenderBadges(details.Badges);
+        HeaderGameVersion.Text = details.Version is null ? Strings.GameVersionUnknown
+            : string.Format(Strings.GameVersionLabel, details.Version);
 
-        var java = _session.FindJavaHome();
-        RefreshBadges(SafeEntries(), java);
-
-        var version = GameVersion.Read(_session.GameDirectory);
-        HeaderGameVersion.Text = version is null ? Strings.GameVersionUnknown
-            : string.Format(Strings.GameVersionLabel, version);
-
-        StartHint.Text = string.Empty;
-        var hasEngine = _session.HasRwmlEngine;
+        var hasEngine = details.HasEngine;
         EngineStatus.Text = hasEngine
-            ? string.Format(Strings.RwmlEngineInstalledVersion, _session.InstalledVersion is { Length: > 0 } engineVersion
+            ? string.Format(Strings.RwmlEngineInstalledVersion, details.EngineVersion is { Length: > 0 } engineVersion
                 ? engineVersion : JarVersion.Unknown)
             : Strings.NotInstalled;
         if (!hasEngine)
@@ -387,7 +478,13 @@ public partial class LaunchPage : UserControl
             NoticeText.Text = Strings.RwmlEngineRequiredForExtensions;
             ChooseVersionButton.Visibility = Visibility.Collapsed;
         }
-        else if (_session.ActiveLibrary.VersionSelectionRequired)
+        else if (details.ExtensionError is { } error)
+        {
+            NoticeBorder.Visibility = Visibility.Visible;
+            NoticeText.Text = error;
+            ChooseVersionButton.Visibility = Visibility.Collapsed;
+        }
+        else if (details.NeedsVersion)
         {
             NoticeBorder.Visibility = Visibility.Visible;
             NoticeText.Text = Strings.ExtensionsChooseVersionRequired;
@@ -398,31 +495,39 @@ public partial class LaunchPage : UserControl
             NoticeBorder.Visibility = Visibility.Collapsed;
         }
 
-        if (!_session.HasGameExecutable)
-        {
-            StartHint.Text = Strings.RustedWarfare64ExeIsMissing;
-        }
-
-        UpdateStartAvailability();
+        StartHint.Text = details.HasExecutable ? string.Empty : Strings.RustedWarfare64ExeIsMissing;
+        ApplyStartAvailability(details.HasExecutable, hasEngine, details.HasBackup);
     }
 
-    private void RefreshBadges(IReadOnlyList<ExtensionEntry> entries, string? java)
+    private sealed record BadgeDetails(bool HasExecutable, int? JavaVersion, LoadState Outcome,
+        (ExtensionEntry Entry, LoadState State)[] Extensions);
+
+    private BadgeDetails ReadBadges(IReadOnlyList<ExtensionEntry> entries, string? java,
+        ExtensionLibrary library, ExtensionLoadHistory history, bool hasExecutable)
+    {
+        var snapshot = entries.Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
+        var outcome = history.ResultFor(ConfigurationKey(snapshot, library));
+        return new BadgeDetails(hasExecutable, java is null ? null : JavaRuntime.VersionOf(java),
+            outcome, entries.Select(entry => (entry, history.State(entry))).ToArray());
+    }
+
+    private void RefreshBadges(IReadOnlyList<ExtensionEntry> entries, string? java) =>
+        RenderBadges(ReadBadges(entries, java, _session.ActiveLibrary, _history!, _session.HasGameExecutable));
+
+    private void RenderBadges(BadgeDetails badges)
     {
         BadgePanel.Children.Clear();
         AddBadge(Strings.GameFilesVerified,
-            _session.HasGameExecutable ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
-        AddBadge(java is not null ? "Java " + JavaRuntime.VersionOf(java) : Strings.Java25Missing,
-            java is not null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
+            badges.HasExecutable ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
+        AddBadge(badges.JavaVersion is int version ? "Java " + version : Strings.Java25Missing,
+            badges.JavaVersion is not null ? "SystemFillColorSuccessBrush" : "SystemFillColorCautionBrush");
 
-        var snapshot = entries.Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
-        var history = _history!;
-        var outcome = history.ResultFor(ConfigurationKey(snapshot));
-        var enabled = entries.Count(ExtensionLoadHistory.Enabled);
-        var badge = AddBadge($"{entries.Count}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(outcome));
-        if (entries.Count > 0)
+        var enabled = badges.Extensions.Count(item => ExtensionLoadHistory.Enabled(item.Entry));
+        var badge = AddBadge($"{badges.Extensions.Length}/{enabled}" + Strings.EnabledCountSuffix, StatusBrush(badges.Outcome));
+        if (badges.Extensions.Length > 0)
         {
             var details = new StackPanel();
-            var statuses = entries.Select(entry => (Entry: entry, State: history.State(entry)));
+            var statuses = badges.Extensions;
             foreach (var (entry, status) in statuses.OrderByDescending(item => item.State))
             {
                 var label = status switch
@@ -522,7 +627,7 @@ public partial class LaunchPage : UserControl
     }
 
 
-    private string ConfigurationKey(IEnumerable<(ExtensionEntry Entry, string Key)> snapshot)
+    private string ConfigurationKey(IEnumerable<(ExtensionEntry Entry, string Key)> snapshot, ExtensionLibrary? library = null)
     {
         IReadOnlyList<string> options;
         try
@@ -535,7 +640,7 @@ public partial class LaunchPage : UserControl
         }
 
         return ExtensionLoadHistory.ConfigurationKey(snapshot, _session.GameJar,
-            _session.ActiveLibrary.State.SelectedResourcePack(), options);
+            (library ?? _session.ActiveLibrary).State.SelectedResourcePack(), options);
     }
 
     private IReadOnlyList<Rwml.Win.Core.Extensions.ExtensionEntry> SafeEntries()
@@ -627,6 +732,7 @@ public partial class LaunchPage : UserControl
 
     internal async Task StartGameAsync()
     {
+        await (_initialLoad ??= LoadGameDetailsAsync());
         if (IsRwx)
         {
             await _owner.StartRwxAsync(GameDirectory);
@@ -682,6 +788,17 @@ public partial class LaunchPage : UserControl
     {
         if (!TrySaveJvm(notify: false)) return false;
 
+        var custom = LauncherSettings.Load().FindGame(GameDirectory)?.CustomExtensionDirectory;
+        if (_session.HasRwmlEngine && !string.IsNullOrWhiteSpace(custom))
+        {
+            try { await Task.Run(() => LaunchService.VerifyExtensionDirectoryReadable(custom)); }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                ShowError(string.Format(Strings.CustomExtensionsReadFailed, custom, failure.Message));
+                return false;
+            }
+        }
+
         if (_session.HasRwmlEngine && _session.ActiveLibrary.VersionSelectionRequired && !await ResolveVersionsAsync())
         {
             RefreshAll();
@@ -699,6 +816,7 @@ public partial class LaunchPage : UserControl
 
     private async Task RunGameAsync(string? steamClient)
     {
+        ++_refreshRevision;
         var hasEngine = _session.HasRwmlEngine;
         var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
         var configuration = hasEngine ? ConfigurationKey(snapshot) : string.Empty;

@@ -847,6 +847,12 @@ namespace Rwml.Win.Launcher.Localization {
                 return ResourceManager.GetString("ExtensionSource", resourceCulture);
             }
         }
+
+        public static string LauncherElevationFailed => ResourceManager.GetString("LauncherElevationFailed", resourceCulture);
+
+        public static string CustomExtensionDirectory => ResourceManager.GetString("CustomExtensionDirectory", resourceCulture);
+
+        public static string CustomExtensionsReadFailed => ResourceManager.GetString("CustomExtensionsReadFailed", resourceCulture);
         
         /// <summary>
         ///   Looks up a localized string similar to Failed.
@@ -2282,6 +2288,11 @@ namespace Rwml.Win.Launcher.Localization {
             }
         }
         public static string RenameGame => ResourceManager.GetString("RenameGame", resourceCulture)!;
+        public static string CloneGame => ResourceManager.GetString(nameof(CloneGame), resourceCulture)!;
+        public static string CloneGameConfirm => ResourceManager.GetString(nameof(CloneGameConfirm), resourceCulture)!;
+        public static string CloneGameDefaultName => ResourceManager.GetString(nameof(CloneGameDefaultName), resourceCulture)!;
+        public static string CloneGameDestination => ResourceManager.GetString(nameof(CloneGameDestination), resourceCulture)!;
+
         public static string DefaultAddedGameName => ResourceManager.GetString("DefaultAddedGameName", resourceCulture)!;
 
         public static string DetectAndAddGame => ResourceManager.GetString(nameof(DetectAndAddGame), resourceCulture);

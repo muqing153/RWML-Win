@@ -714,6 +714,18 @@ Java: {3}</value>
   <data name="AddGame" xml:space="preserve">
     <value>Add game</value>
   </data>
+  <data name="CloneGame" xml:space="preserve">
+    <value>Clone game</value>
+  </data>
+  <data name="CloneGameConfirm" xml:space="preserve">
+    <value>Create an independent copy of {0} at {1}? Saves, settings, extensions, engine and launcher files will be copied separately; large read-only game resources will be shared to save space.</value>
+  </data>
+  <data name="CloneGameDefaultName" xml:space="preserve">
+    <value>{0} (Copy)</value>
+  </data>
+  <data name="CloneGameDestination" xml:space="preserve">
+    <value>Select the parent folder for the game clone</value>
+  </data>
   <data name="GameLibrary" xml:space="preserve">
     <value>Game library</value>
   </data>
@@ -962,5 +974,15 @@ Java: {3}</value>
   </data>
   <data name="RwxLauncherLimits" xml:space="preserve">
     <value>RWML starts RWX with its own runtime. RWML engine installation, Java settings, Steam launch integration, and RWML extension installation and sharing are unavailable for RWX. Manage mods in RWX.</value>
+  </data>
+  <data name="CustomExtensionDirectory" xml:space="preserve">
+    <value>Custom folder</value>
+  </data>
+  <data name="CustomExtensionsReadFailed" xml:space="preserve">
+    <value>Cannot read extensions in “{0}”. Check that your Windows account can list the folder and read its JAR files, or choose another folder.
+{1}</value>
+  </data>
+  <data name="LauncherElevationFailed" xml:space="preserve">
+    <value>Could not restart RWML-Win with administrator privileges.</value>
   </data>
 </root>

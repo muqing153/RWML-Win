@@ -78,7 +78,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
         && RepositoryClient.AvailableUpdates([release], target.Entries, "jvm").Count > 0;
 
     private static string? InstallDirectory(GameProfile? game) =>
-        game is { UseGlobalExtensions: false } ? game.Directory : null;
+        game is { ExtensionDirectoryOverride: null } ? game.Directory : null;
 
     private async void CatalogLoaded(object sender, RoutedEventArgs e)
     {

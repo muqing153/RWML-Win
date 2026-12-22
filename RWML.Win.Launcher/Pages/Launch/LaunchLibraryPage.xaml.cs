@@ -14,6 +14,8 @@ public partial class LaunchLibraryPage : UserControl
 {
     private readonly MainWindow _window;
     private readonly LauncherSession _session;
+    private readonly Task _initialLoad;
+    private int _gamesRevision;
     private readonly Dictionary<string, LaunchPage> _cards = new(StringComparer.OrdinalIgnoreCase);
 
     public LaunchLibraryPage(LauncherSession session, MainWindow window)
@@ -21,7 +23,8 @@ public partial class LaunchLibraryPage : UserControl
         _window = window;
         _session = session;
         InitializeComponent();
-        ShowGames(session.SessionMode ? session.GameDirectory : LauncherSettings.Load().DefaultGame?.Directory);
+        _initialLoad = ShowGamesAsync(initial: true);
+        Loaded += async (_, _) => await _initialLoad;
     }
 
     internal bool IsActive => _cards.Values.Any(card => card.IsActive);
@@ -30,12 +33,13 @@ public partial class LaunchLibraryPage : UserControl
     internal bool HasOtherActiveGame(LaunchPage current) =>
         _cards.Values.Any(card => card != current && card.IsActive);
 
-    internal Task StartSteamGameAsync(string directory)
+    internal async Task StartSteamGameAsync(string directory)
     {
+        await _initialLoad;
         var card = _cards.Values.FirstOrDefault(card => !card.IsRwx
             && LauncherSettings.SameDirectory(card.GameDirectory, directory))
             ?? throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
-        return card.StartGameAsync();
+        await card.StartGameAsync();
     }
 
     internal void UpdateStartAvailability()
@@ -43,48 +47,72 @@ public partial class LaunchLibraryPage : UserControl
         foreach (var card in _cards.Values) card.UpdateStartAvailability();
     }
 
-    internal void ShowGames(string? expanded = null)
+    private async Task ShowGamesAsync(string? expanded = null, bool initial = false)
     {
-        var settings = LauncherSettings.Load();
-        var defaultGame = settings.DefaultGame;
-        GameCards.Children.Clear();
-        var games = settings.OrderedGames();
-        if (_window.SteamPlay)
-            games = [settings.FindGame(_session.GameDirectory) ?? new GameProfile(GameLocator.FolderName, _session.GameDirectory)];
-        else if (_session.SessionMode && _session.HasGame && settings.FindGame(_session.GameDirectory) is null)
-            games = games.Prepend(new GameProfile(GameLocator.FolderName, _session.GameDirectory));
-        foreach (var game in games)
+        var revision = ++_gamesRevision;
+        LoadingGamesMessage.Visibility = Visibility.Visible;
+        EmptyGamesMessage.Visibility = Visibility.Collapsed;
+        try
         {
-            if (!game.IsRwx && !GameLocator.IsGameDirectory(game.Directory))
+            var steamPlay = _window.SteamPlay;
+            var snapshot = await Task.Run(() =>
             {
-                AddUnavailableCard(game, Strings.ThisFolderDoesNotContainGame);
-                continue;
-            }
+                var settings = LauncherSettings.Load();
+                var games = settings.OrderedGames();
+                var sessionGame = new GameProfile(GameLocator.FolderName, _session.GameDirectory);
+                if (steamPlay)
+                    games = [settings.FindGame(_session.GameDirectory) ?? sessionGame];
+                else if (_session.SessionMode && _session.HasGame && settings.FindGame(_session.GameDirectory) is null)
+                    games = games.Prepend(sessionGame);
+                return (settings.DefaultGame, Games: games.Select(game =>
+                    (Game: game, Available: game.IsRwx || GameLocator.IsGameDirectory(game.Directory))).ToArray());
+            });
 
-            if (!_cards.TryGetValue(game.Directory, out var card) || card.IsRwx != game.IsRwx)
+            if (initial) expanded = _session.SessionMode ? _session.GameDirectory : snapshot.DefaultGame?.Directory;
+            if (revision != _gamesRevision) return;
+            var sessions = snapshot.Games.Select(async item =>
             {
+                var (game, available) = item;
+                if (!available) return (Game: game, Session: (LauncherSession?)null, Error: Strings.ThisFolderDoesNotContainGame);
                 try
                 {
-                    var session = game.IsRwx ? _session : _window.GetGameSession(game);
-                    card = new LaunchPage(session, _window, this, game.IsRwx ? game.Directory : null);
-                    _cards[game.Directory] = card;
+                    return (Game: game, Session: game.IsRwx ? _session : await _window.GetGameSessionAsync(game), Error: (string?)null);
                 }
                 catch (Exception failure)
                 {
-                    AddUnavailableCard(game, failure.Message);
+                    return (Game: game, Session: (LauncherSession?)null, Error: failure.Message);
+                }
+            });
+            var loaded = await Task.WhenAll(sessions);
+            if (revision != _gamesRevision) return;
+            GameCards.Children.Clear();
+            foreach (var (game, session, error) in loaded)
+            {
+                if (session is null)
+                {
+                    AddUnavailableCard(game, error!);
                     continue;
                 }
+
+                if (!_cards.TryGetValue(game.Directory, out var card) || card.IsRwx != game.IsRwx)
+                {
+                    card = new LaunchPage(session, _window, this, game.IsRwx ? game.Directory : null);
+                    _cards[game.Directory] = card;
+                }
+
+                card.SetGameHeader(game.Name, game == snapshot.DefaultGame);
+                if (LauncherSettings.SameDirectory(expanded, game.Directory)) card.Expand();
+                GameCards.Children.Add(card);
             }
 
-            card.SetGameHeader(game.Name, game == defaultGame);
-            if (LauncherSettings.SameDirectory(expanded, game.Directory)) card.Expand();
-            GameCards.Children.Add(card);
+            var empty = GameCards.Children.Count == 0;
+            EmptyGamesMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            GameListScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         }
-
-        UpdateStartAvailability();
-        var empty = GameCards.Children.Count == 0;
-        EmptyGamesMessage.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        GameListScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        finally
+        {
+            if (revision == _gamesRevision) LoadingGamesMessage.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void AddUnavailableCard(GameProfile game, string message)
@@ -104,12 +132,15 @@ public partial class LaunchLibraryPage : UserControl
     {
         var menu = new ContextMenu();
         var setDefault = new MenuItem { Header = Strings.SetDefaultGame };
+        var clone = new MenuItem { Header = Strings.CloneGame };
         var rename = new MenuItem { Header = Strings.RenameGame };
         var remove = new MenuItem { Header = Strings.RemoveGame };
-        setDefault.Click += (_, _) => SetDefaultGame(directory);
+        setDefault.Click += async (_, _) => await SetDefaultGameAsync(directory);
+        clone.Click += async (_, _) => await CloneGameAsync(directory);
         rename.Click += async (_, _) => await EditGameNameAsync(directory, rename: true);
         remove.Click += async (_, _) => await RemoveGameAsync(directory);
         menu.Items.Add(setDefault);
+        menu.Items.Add(clone);
         menu.Items.Add(rename);
         menu.Items.Add(remove);
         menu.Opened += (_, _) =>
@@ -117,13 +148,70 @@ public partial class LaunchLibraryPage : UserControl
             var settings = LauncherSettings.Load();
             var added = settings.FindGame(directory) is not null;
             setDefault.IsEnabled = added && !LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, directory);
+            clone.IsEnabled = added && !settings.FindGame(directory)!.IsRwx && CanCloneGame(directory);
             rename.IsEnabled = added;
             remove.IsEnabled = added && CanRemoveGame(directory);
         };
         return menu;
     }
 
-    private void SetDefaultGame(string directory)
+    private bool CanCloneGame(string directory) =>
+        _cards.GetValueOrDefault(directory) is not { IsActive: true };
+
+    private async Task CloneGameAsync(string directory)
+    {
+        var settings = LauncherSettings.Load();
+        var source = settings.FindGame(directory);
+        if (source is null || source.IsRwx || !CanCloneGame(directory)) return;
+
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = Strings.CloneGameDestination,
+            InitialDirectory = Path.GetDirectoryName(source.Directory),
+        };
+        if (dialog.ShowDialog(_window) != true) return;
+
+        var cloneName = string.Format(Strings.CloneGameDefaultName, source.Name);
+        cloneName = MakeSafeFolderName(cloneName);
+        var target = NextClonePath(dialog.FolderName, cloneName);
+        var displayName = Path.GetFileName(target);
+        if (!await FluentDialogs.ConfirmAsync(_window, Strings.CloneGame,
+            string.Format(Strings.CloneGameConfirm, source.Name, target),
+            Strings.CommonConfirm, Strings.CommonCancel))
+            return;
+
+        try
+        {
+            await Task.Run(() => GameCloneService.Clone(source.Directory, target));
+            settings = LauncherSettings.Load();
+            settings.Games.Add(new GameProfile(displayName, target, source.JavaHome,
+                UseGlobalExtensions: false, IsRwx: false));
+            settings.Save();
+            await ShowGamesAsync(target);
+            _window.RefreshExtensionSections();
+        }
+        catch (Exception failure)
+        {
+            await FluentDialogs.ShowInfoAsync(_window, Strings.CommonError, failure.Message, Strings.CommonClose);
+        }
+    }
+
+    private static string NextClonePath(string parent, string name)
+    {
+        var path = Path.Combine(parent, name);
+        for (var index = 2; Directory.Exists(path) || File.Exists(path); index++)
+            path = Path.Combine(parent, name + " " + index);
+        return path;
+    }
+
+    private static string MakeSafeFolderName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var safe = new string(name.Select(character => invalid.Contains(character) ? '_' : character).ToArray()).Trim();
+        return string.IsNullOrWhiteSpace(safe) ? "Game Copy" : safe;
+    }
+
+    private async Task SetDefaultGameAsync(string directory)
     {
         try
         {
@@ -134,7 +222,7 @@ public partial class LaunchLibraryPage : UserControl
 
             settings.GameDirectory = game.Directory;
             settings.Save();
-            ShowGames();
+            await ShowGamesAsync();
         }
         catch (Exception failure)
         {
@@ -166,7 +254,7 @@ public partial class LaunchLibraryPage : UserControl
             settings.Games.Remove(game);
             settings.Save();
             _cards.Remove(directory);
-            ShowGames();
+            await ShowGamesAsync();
             _window.RefreshExtensionSections();
         }
         catch (Exception failure)
@@ -231,7 +319,7 @@ public partial class LaunchLibraryPage : UserControl
             }
 
             settings.Save();
-            ShowGames(rename ? null : directory);
+            await ShowGamesAsync(rename ? null : directory);
             _window.RefreshExtensionSections();
         }
         catch (Exception failure)

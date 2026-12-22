@@ -202,11 +202,15 @@ public static class LaunchService
             await Task.Run(() => GameExtensionScope.Recover(plan.WorkingDirectory), cancellationToken);
             var info = BuildStartInfo(plan);
             var profile = LauncherSettings.Load().FindGame(plan.WorkingDirectory);
-            if (plan.ExpectsRwmlStaging && profile?.UseGlobalExtensions == true)
+            if (plan.ExpectsRwmlStaging && profile?.ExtensionDirectoryOverride is { } directory)
             {
-                var directory = LauncherSettings.GlobalExtensionDirectory;
                 var jar = Path.Combine(plan.WorkingDirectory, GameLocator.JarName);
-                extensions = await Task.Run(() => ExtensionDirectoryOverride.Create(jar, directory), cancellationToken);
+                extensions = await Task.Run(() =>
+                {
+                    if (!string.IsNullOrWhiteSpace(profile.CustomExtensionDirectory))
+                        VerifyExtensionDirectoryReadable(directory);
+                    return ExtensionDirectoryOverride.Create(jar, directory);
+                }, cancellationToken);
                 extensions.PrependToClasspath(info.ArgumentList);
                 log?.Invoke("RWML extensions directory: " + directory);
             }
@@ -221,6 +225,18 @@ public static class LaunchService
             try { extensions?.Dispose(); }
             finally { reservation.Dispose(); }
             throw;
+        }
+    }
+
+    public static void VerifyExtensionDirectoryReadable(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory))
+            throw new ArgumentException("An absolute extensions directory is required.", nameof(directory));
+
+        // Enumeration surfaces missing directories and denied list access even when no archives exist.
+        foreach (var archive in Directory.EnumerateFiles(directory, "*.jar"))
+        {
+            using var stream = File.Open(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         }
     }
 

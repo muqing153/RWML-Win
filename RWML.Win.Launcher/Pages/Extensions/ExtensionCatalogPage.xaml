@@ -51,7 +51,6 @@
             <StackPanel Grid.Row="1" Margin="0,12,0,0">
                 <WrapPanel>
                     <StackPanel Margin="0,0,12,8">
-                        <TextBlock Text="{x:Static loc:Strings.ExtensionsFilterStatus}" Style="{StaticResource Muted}" />
                         <ComboBox x:Name="BrowseStatusFilter" MinWidth="140" SelectedIndex="0"
                                   AutomationProperties.Name="{x:Static loc:Strings.ExtensionsFilterStatus}"
                                   SelectionChanged="BrowseFilterChanged">
@@ -62,7 +61,6 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,0,8">
-                        <TextBlock Text="{x:Static loc:Strings.ExtensionsFilterCategory}" Style="{StaticResource Muted}" />
                         <ComboBox x:Name="BrowseCategoryFilter" MinWidth="140" MaxWidth="280"
                                   AutomationProperties.Name="{x:Static loc:Strings.ExtensionsFilterCategory}"
                                   DisplayMemberPath="Label" SelectedValuePath="Value"

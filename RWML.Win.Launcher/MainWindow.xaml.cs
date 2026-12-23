@@ -29,6 +29,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     private LauncherTheme _theme;
     private LauncherBackdrop _backdrop;
     private HwndSource? _appearanceSource;
+    private bool _shellFileDropEnabled;
     private DispatcherOperation? _appearanceUpdate;
     private (ApplicationTheme Theme, WindowBackdropType Backdrop, Color Accent)? _appliedAppearance;
 
@@ -68,6 +69,13 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         base.OnSourceInitialized(e);
         _appearanceSource = PresentationSource.FromVisual(this) as HwndSource;
         _appearanceSource?.AddHook(WatchAppearance);
+        if (_appearanceSource is { } source && App.IsAdministrator() && ShellFileDrop.TryPrepareWindow(source.Handle))
+        {
+            AllowDrop = false;
+            source.AddHook(ReceiveShellFileDrop);
+            ShellFileDrop.DragAcceptFiles(source.Handle, true);
+            _shellFileDropEnabled = true;
+        }
         _appliedAppearance = null;
         UpdateAppearance();
     }
@@ -78,7 +86,14 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         _closed = true;
         foreach (var (_, session) in _gameSessions) _ = DisposeGameSessionAsync(session);
         if (_appearanceSource is { IsDisposed: false } source)
+        {
+            if (_shellFileDropEnabled)
+            {
+                ShellFileDrop.Disable(source.Handle);
+                source.RemoveHook(ReceiveShellFileDrop);
+            }
             source.RemoveHook(WatchAppearance);
+        }
         base.OnClosed(e);
     }
 
@@ -217,14 +232,13 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (_handlingArchiveDrop || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)
-            || _pages.GetValueOrDefault("extensions") is ExtensionManagerPage { IsImporting: true }
+        if (!CanAcceptArchiveDrop || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)
             || e.Data.GetData(DataFormats.FileDrop) is not string[] paths)
         {
             return [];
         }
 
-        var archives = paths.Where(LauncherSession.IsExtensionArchive).ToArray();
+        var archives = FilterExtensionArchives(paths);
         if (archives.Length > 0)
         {
             e.Effects = DragDropEffects.Copy;
@@ -235,13 +249,29 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
 
     private void PreviewFileDrag(object sender, DragEventArgs e) => GetExtensionArchives(e);
 
-    private async void DropFiles(object sender, DragEventArgs e)
+    private async void DropFiles(object sender, DragEventArgs e) =>
+        await ImportDroppedArchivesAsync(GetExtensionArchives(e));
+
+    private bool CanAcceptArchiveDrop => !_closed && !_handlingArchiveDrop
+        && _pages.GetValueOrDefault("extensions") is not ExtensionManagerPage { IsImporting: true };
+
+    private static string[] FilterExtensionArchives(IEnumerable<string> paths) =>
+        paths.Where(path => Path.IsPathFullyQualified(path) && LauncherSession.IsExtensionArchive(path)).ToArray();
+
+    private IntPtr ReceiveShellFileDrop(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        var archives = GetExtensionArchives(e);
-        if (archives.Length == 0)
-        {
-            return;
-        }
+        if (message != ShellFileDrop.Message) return IntPtr.Zero;
+
+        handled = true;
+        var paths = ShellFileDrop.ReadAndRelease(wParam, CanAcceptArchiveDrop);
+        if (paths.Length > 0)
+            Dispatcher.InvokeAsync((Action)(async () => await ImportDroppedArchivesAsync(FilterExtensionArchives(paths))));
+        return IntPtr.Zero;
+    }
+
+    private async Task ImportDroppedArchivesAsync(string[] archives)
+    {
+        if (!CanAcceptArchiveDrop || archives.Length == 0) return;
 
         _handlingArchiveDrop = true;
         try

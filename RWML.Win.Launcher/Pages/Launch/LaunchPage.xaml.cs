@@ -24,6 +24,7 @@ public partial class LaunchPage : UserControl
     private int _refreshRevision;
     private bool _changingExtensionSource;
     private readonly string? _rwxDirectory;
+    private bool _nativeOnly;
     private readonly LaunchLibraryPage _owner;
     private bool _updatingExtensionSource;
     private bool _changingEngine;
@@ -52,47 +53,21 @@ public partial class LaunchPage : UserControl
         InitializeComponent();
         GameExpander.ContextMenu = owner.CreateGameMenu(GameDirectory);
         Loaded += OnLoaded;
-        if (IsRwx)
-        {
-            HeaderGamePath.Text = GameDirectory;
-            RwxGameTypeLabel.Visibility = Visibility.Visible;
-            RwxDetails.Visibility = Visibility.Visible;
-            BadgePanel.Visibility = Visibility.Collapsed;
-            OpenDataFolderButton.IsEnabled = false;
-            OpenLogButton.IsEnabled = false;
-            EngineCard.IsEnabled = false;
-            ExtensionSourceCard.IsEnabled = false;
-            JavaCard.IsEnabled = false;
-            JvmCard.IsEnabled = false;
+        if (IsRwx) RwxGameTypeLabel.Visibility = Visibility.Visible;
 
-        }
-        else
+        _logTimer.Tick += (_, _) =>
         {
-            _logTimer.Tick += (_, _) =>
-            {
-                if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
-                    UpdateLog(_activeLaunch.RecentLog);
-            };
-            ApplyLabels();
-            HeaderGamePath.Text = _session.GameDirectory;
-        }
-
+            if (LogExpander.IsExpanded && _activeLaunch is not null && LaunchLog.SelectionLength == 0)
+                UpdateLog(_activeLaunch.RecentLog);
+        };
+        ApplyLabels();
+        HeaderGamePath.Text = GameDirectory;
         IsEnabled = false;
         StartHint.Text = Strings.LauncherLoading;
     }
 
     private async Task LoadGameDetailsAsync()
     {
-        if (IsRwx)
-        {
-            var version = await Task.Run(() => LaunchLibraryPage.ReadRwxVersion(GameDirectory));
-            HeaderGameVersion.Text = string.IsNullOrWhiteSpace(version) ? Strings.GameVersionUnknown
-                : string.Format(Strings.GameVersionLabel, version);
-            UpdateStartAvailability();
-            IsEnabled = true;
-            return;
-        }
-
         var details = await Task.Run(() =>
         {
             var settings = LauncherSettings.Load();
@@ -298,14 +273,15 @@ public partial class LaunchPage : UserControl
     private async void RemoveEngineClick(object sender, RoutedEventArgs e)
     {
         if (IsActive || !_session.HasRwmlEngine) return;
-        if (!await FluentDialogs.ConfirmAsync(_window, Strings.RemoveRwmlEngine, Strings.RemoveRwmlEngineConfirm,
+        if (!await FluentDialogs.ConfirmAsync(_window, Strings.RemoveRwmlEngine,
+            IsRwx ? Strings.RemoveRwxConfirm : Strings.RemoveRwmlEngineConfirm,
             Strings.RemoveRwmlEngine, Strings.CommonCancel, danger: true))
             return;
 
         await ChangeEngineAsync(async () =>
         {
             await Task.Run(() => GameInstaller.RestoreOriginalEngine(_session.GameDirectory, _session.Log));
-            return Strings.RwmlEngineRemoved;
+            return IsRwx ? Strings.RwxEngineRemoved : Strings.RwmlEngineRemoved;
         });
     }
 
@@ -354,7 +330,7 @@ public partial class LaunchPage : UserControl
         {
             await (_initialLoad = LoadGameDetailsAsync());
         }
-        else if (!IsRwx && !IsActive)
+        else if (!IsActive)
         {
             await _initialLoad;
             RefreshAll();
@@ -378,7 +354,7 @@ public partial class LaunchPage : UserControl
 
     private void GameExpanded(object sender, RoutedEventArgs e)
     {
-        if (!IsRwx && ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && IsEnabled && !IsActive)
+        if (ReferenceEquals(e.OriginalSource, GameExpander) && IsLoaded && IsEnabled && !IsActive)
         {
             RefreshAll();
         }
@@ -386,30 +362,20 @@ public partial class LaunchPage : UserControl
 
     internal void UpdateStartAvailability()
     {
-        if (IsRwx)
-        {
-            var installed = LaunchLibraryPage.IsRwxDirectory(GameDirectory);
-            var running = _owner.IsRwxRunning(GameDirectory);
-            StartButton.IsEnabled = installed && !running;
-            StartButton.Content = running ? Strings.GameRunning : Strings.LauncherStart;
-            StartHint.Text = installed ? string.Empty : Strings.RwxMissingExecutable;
-            return;
-        }
-
-        ApplyStartAvailability(_session.HasGameExecutable, _session.HasRwmlEngine, HasEngineBackup());
+        ApplyStartAvailability(_session.HasGameExecutable, _session.HasRwmlEngine, CanRemoveEngine());
     }
 
-    private bool HasEngineBackup() => File.Exists(Path.Combine(GameDirectory, GameInstaller.BackupName));
+    private bool CanRemoveEngine() => IsRwx || File.Exists(Path.Combine(GameDirectory, GameInstaller.BackupName));
 
-    private void ApplyStartAvailability(bool hasExecutable, bool hasEngine, bool hasBackup)
+    private void ApplyStartAvailability(bool hasExecutable, bool hasEngine, bool canRemoveEngine)
     {
         var available = !IsActive;
         if (!_busy)
             StartButton.IsEnabled = available && hasExecutable;
-        ExtensionSourceBox.IsEnabled = BrowseExtensionsButton.IsEnabled = available && hasEngine;
-        InstallEngineButton.IsEnabled = available;
-        RemoveEngineButton.IsEnabled = available && hasEngine && hasBackup;
-        RemoveEngineButton.ToolTip = hasEngine && !hasBackup ? Strings.RwmlEngineBackupMissing : null;
+        ExtensionSourceBox.IsEnabled = BrowseExtensionsButton.IsEnabled = available && hasEngine && !_nativeOnly;
+        InstallEngineButton.IsEnabled = available && !_nativeOnly;
+        RemoveEngineButton.IsEnabled = available && hasEngine && canRemoveEngine;
+        RemoveEngineButton.ToolTip = hasEngine && !canRemoveEngine ? Strings.RwmlEngineBackupMissing : null;
         SteamEntrySwitch.IsEnabled = available && !_session.SessionMode;
     }
 
@@ -424,7 +390,7 @@ public partial class LaunchPage : UserControl
         {
             var settings = LauncherSettings.Load();
             var game = settings.FindGame(GameDirectory);
-            var client = GameLocator.SteamClientForGame(GameDirectory);
+            var client = IsRwx ? null : GameLocator.SteamClientForGame(GameDirectory);
             var steamState = client is not null ? ReadSteamOptions(client) : SteamLaunchOptionsState.Unavailable;
             var java = _session.FindJavaHome();
             var hasEngine = _session.HasRwmlEngine;
@@ -450,9 +416,10 @@ public partial class LaunchPage : UserControl
 
             var badges = ReadBadges(entries, java, library, history, hasExecutable);
             return (Game: game, InheritedJava: useInheritedJava ? FindDisplayedJava(game, settings) : null,
-                HasSteam: client is not null, SteamState: steamState, Version: GameVersion.Read(GameDirectory),
+                HasSteam: client is not null, SteamState: steamState, Version: IsRwx ? LaunchLibraryPage.ReadRwxVersion(GameDirectory) : GameVersion.Read(GameDirectory),
+                NativeOnly: IsRwx && !RwxGame.HasEngineNatives(GameDirectory),
                 HasEngine: hasEngine, EngineVersion: hasEngine ? _session.InstalledVersion : string.Empty,
-                HasExecutable: hasExecutable, HasBackup: HasEngineBackup(), NeedsVersion: library.VersionSelectionRequired,
+                HasExecutable: hasExecutable, CanRemoveEngine: CanRemoveEngine(), NeedsVersion: library.VersionSelectionRequired,
                 ExtensionError: extensionError, Badges: badges);
         });
 
@@ -468,14 +435,15 @@ public partial class LaunchPage : UserControl
             : string.Format(Strings.GameVersionLabel, details.Version);
 
         var hasEngine = details.HasEngine;
-        EngineStatus.Text = hasEngine
+        _nativeOnly = details.NativeOnly;
+        EngineStatus.Text = _nativeOnly ? Strings.RwxNativeOnly : hasEngine
             ? string.Format(Strings.RwmlEngineInstalledVersion, details.EngineVersion is { Length: > 0 } engineVersion
                 ? engineVersion : JarVersion.Unknown)
             : Strings.NotInstalled;
-        if (!hasEngine)
+        if (_nativeOnly || !hasEngine)
         {
             NoticeBorder.Visibility = Visibility.Visible;
-            NoticeText.Text = Strings.RwmlEngineRequiredForExtensions;
+            NoticeText.Text = _nativeOnly ? Strings.RwxNativeOnly : Strings.RwmlEngineRequiredForExtensions;
             ChooseVersionButton.Visibility = Visibility.Collapsed;
         }
         else if (details.ExtensionError is { } error)
@@ -496,7 +464,7 @@ public partial class LaunchPage : UserControl
         }
 
         StartHint.Text = details.HasExecutable ? string.Empty : Strings.RustedWarfare64ExeIsMissing;
-        ApplyStartAvailability(details.HasExecutable, hasEngine, details.HasBackup);
+        ApplyStartAvailability(details.HasExecutable, hasEngine, details.CanRemoveEngine);
     }
 
     private sealed record BadgeDetails(bool HasExecutable, int? JavaVersion, LoadState Outcome,
@@ -733,20 +701,19 @@ public partial class LaunchPage : UserControl
     internal async Task StartGameAsync()
     {
         await (_initialLoad ??= LoadGameDetailsAsync());
-        if (IsRwx)
+        if (IsActive) return;
+        Expand();
+        if (IsRwx && (_nativeOnly || !_session.HasRwmlEngine))
         {
-            await _owner.StartRwxAsync(GameDirectory);
+            await RunGameAsync(null);
             return;
         }
-
-        if (IsActive) return;
         _session.ActivateEngineVersion();
-        Expand();
         if (!await CanStartGameAsync()) return;
         if (IsActive) return;
         _session.ActivateEngineVersion();
 
-        var steamClient = !_session.SessionMode ? GameLocator.SteamClientForGame(_session.GameDirectory) : null;
+        var steamClient = !IsRwx && !_session.SessionMode ? GameLocator.SteamClientForGame(_session.GameDirectory) : null;
         if (steamClient is not null && ReadSteamOptions(steamClient) != SteamLaunchOptionsState.Configured)
             steamClient = null;
         await RunGameAsync(steamClient);
@@ -817,7 +784,7 @@ public partial class LaunchPage : UserControl
     private async Task RunGameAsync(string? steamClient)
     {
         ++_refreshRevision;
-        var hasEngine = _session.HasRwmlEngine;
+        var hasEngine = !_nativeOnly && _session.HasRwmlEngine;
         var snapshot = SafeEntries().Select(entry => (entry, ExtensionLoadHistory.Key(entry))).ToArray();
         var configuration = hasEngine ? ConfigurationKey(snapshot) : string.Empty;
         void RecordResult(LoadState result)
@@ -848,7 +815,8 @@ public partial class LaunchPage : UserControl
         ProgressText.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         ProgressText.Text = Strings.LauncherLoading;
         PercentText.Text = "";
-        StageTitle.Text = steamClient is null ? Strings.PreparingJava : Strings.SteamStartRequested;
+        StageTitle.Text = steamClient is not null ? Strings.SteamStartRequested
+            : hasEngine ? Strings.PreparingJava : Strings.LauncherLoading;
         StartHint.Text = string.Empty;
 
         try
@@ -870,7 +838,7 @@ public partial class LaunchPage : UserControl
             ProgressBar.Value = 0;
             ProgressBar.IsIndeterminate = true;
             PercentText.Text = "";
-            StageTitle.Text = Strings.StartingRWML;
+            StageTitle.Text = hasEngine ? Strings.StartingRWML : Strings.LauncherLoading;
             ProgressText.Text = Strings.LauncherLoading;
             _activeLaunch = monitor;
             _logTimer.Start();

@@ -33,7 +33,8 @@ public partial class ExtensionManagerPage : UserControl
         Loaded += async (_, _) => await LoadSectionsAsync();
     }
 
-    internal bool IsImporting => _global.IsImporting || _games.Values.Any(game => game.Local.IsImporting);
+    internal bool IsImporting => _global.IsImporting
+        || _games.Values.Any(game => game.Local.IsImporting || game.VisibleExtensions.IsImporting);
 
     internal async Task ImportFilesAsync(string[] archives)
     {
@@ -46,7 +47,7 @@ public partial class ExtensionManagerPage : UserControl
         {
             var message = settings.Games.Count == 0 ? Strings.AddGameHint
                 : game is null ? Strings.ChooseDefaultGameBeforeImport
-                : game.IsRwx ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame;
+                : game.IsRwx ? Strings.RwxMissingExecutable : Strings.ThisFolderDoesNotContainGame;
             FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, message, Strings.CommonClose);
             return;
         }
@@ -54,12 +55,12 @@ public partial class ExtensionManagerPage : UserControl
         await ImportIntoGameAsync(archives, game.Directory, section);
     }
 
-    internal async Task ImportFilesToAsync(string[] archives, string? gameDirectory)
+    internal async Task ImportFilesToAsync(string[] archives, string? gameDirectory, string? customDirectory = null)
     {
         if (IsImporting) return;
         await LoadSectionsAsync();
         if (IsImporting) return;
-        if (gameDirectory is null)
+        if (gameDirectory is null && string.IsNullOrWhiteSpace(customDirectory))
         {
             _globalSection.IsExpanded = true;
             _globalSection.BringIntoView();
@@ -67,12 +68,34 @@ public partial class ExtensionManagerPage : UserControl
             return;
         }
 
+        if (gameDirectory is null) return;
         var game = LauncherSettings.Load().FindGame(gameDirectory);
-        if (game is null || game.IsRwx || !GameLocator.IsGameDirectory(gameDirectory)
+        if (game is null || !GameLocator.IsSupportedDirectory(gameDirectory)
             || !_games.TryGetValue(gameDirectory, out var section))
         {
-            var message = game is { IsRwx: true } ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame;
+            var message = game is { IsRwx: true } ? Strings.RwxMissingExecutable : Strings.ThisFolderDoesNotContainGame;
             FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, message, Strings.CommonClose);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(customDirectory))
+        {
+            if (!LauncherSettings.SameDirectory(game.CustomExtensionDirectory, customDirectory))
+            {
+                FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, Strings.CustomExtensionDirectory,
+                    Strings.CommonClose);
+                return;
+            }
+            if (!GameInstaller.HasRwmlEngine(gameDirectory))
+            {
+                FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, Strings.RwmlEngineRequiredForExtensions,
+                    Strings.CommonClose);
+                return;
+            }
+
+            section.Expander.IsExpanded = true;
+            section.Expander.BringIntoView();
+            await section.VisibleExtensions.ImportFilesAsync(archives);
             return;
         }
 
@@ -107,7 +130,7 @@ public partial class ExtensionManagerPage : UserControl
         {
             var settings = LauncherSettings.Load();
             var games = settings.OrderedGames().Select(profile =>
-                (Profile: profile, Available: !profile.IsRwx && GameLocator.IsGameDirectory(profile.Directory))).ToArray();
+                (Profile: profile, Available: GameLocator.IsSupportedDirectory(profile.Directory))).ToArray();
             return (Settings: settings, Games: games);
         });
         if (IsImporting) return;
@@ -138,7 +161,7 @@ public partial class ExtensionManagerPage : UserControl
             {
                 var missing = new TextBlock
                 {
-                    Text = error ?? (profile.IsRwx ? Strings.RwxLauncherLimits : Strings.ThisFolderDoesNotContainGame),
+                    Text = error ?? (profile.IsRwx ? Strings.RwxMissingExecutable : Strings.ThisFolderDoesNotContainGame),
                     TextWrapping = TextWrapping.Wrap,
                 };
                 Sections.Children.Add(MakeSection(profile.Name, missing, isDefault));
@@ -150,8 +173,9 @@ public partial class ExtensionManagerPage : UserControl
                 || !LauncherSettings.SameDirectory(game.LocalDirectory, localLibrary.Directory))
             {
                 var local = new InstalledExtensionsView(session, _window, library: localLibrary);
+                var custom = !string.IsNullOrWhiteSpace(profile.CustomExtensionDirectory);
                 var displayed = profile.ExtensionDirectoryOverride is not null
-                    ? new InstalledExtensionsView(session, _window, library: session.LibraryFor(profile), reference: true)
+                    ? new InstalledExtensionsView(session, _window, library: session.LibraryFor(profile), reference: true, allowImport: custom)
                     : local;
                 var notice = new TextBlock
                 {

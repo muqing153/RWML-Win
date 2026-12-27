@@ -21,6 +21,9 @@
   <data name="BundledWithTheGame" xml:space="preserve">
     <value>bundled with the game</value>
   </data>
+  <data name="CancelDefaultGame" xml:space="preserve">
+    <value>Cancel default game</value>
+  </data>
   <data name="CancelLaunch" xml:space="preserve">
     <value>Cancel launch</value>
   </data>
@@ -972,8 +975,14 @@ Java: {3}</value>
   <data name="RwxMissingExecutable" xml:space="preserve">
     <value>RWX.exe is missing. Restore the RWX installation or remove this game and add its new folder.</value>
   </data>
-  <data name="RwxLauncherLimits" xml:space="preserve">
-    <value>RWML starts RWX with its own runtime. RWML engine installation, Java settings, Steam launch integration, and RWML extension installation and sharing are unavailable for RWX. Manage mods in RWX.</value>
+  <data name="RwxNativeOnly" xml:space="preserve">
+    <value>This installation supports native RWX launch only. RWML extensions require an RWX build with both lwjgl64.dll and rocketConnector64.dll in app\natives.</value>
+  </data>
+  <data name="RemoveRwxConfirm" xml:space="preserve">
+    <value>Remove RWML from RWX? Your extensions and settings will be kept.</value>
+  </data>
+  <data name="RwxEngineRemoved" xml:space="preserve">
+    <value>RWML removed. RWX will start normally.</value>
   </data>
   <data name="CustomExtensionDirectory" xml:space="preserve">
     <value>Custom folder</value>

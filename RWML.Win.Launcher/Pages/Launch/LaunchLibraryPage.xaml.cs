@@ -65,7 +65,7 @@ public partial class LaunchLibraryPage : UserControl
                 else if (_session.SessionMode && _session.HasGame && settings.FindGame(_session.GameDirectory) is null)
                     games = games.Prepend(sessionGame);
                 return (settings.DefaultGame, Games: games.Select(game =>
-                    (Game: game, Available: game.IsRwx || GameLocator.IsGameDirectory(game.Directory))).ToArray());
+                    (Game: game, Available: GameLocator.IsSupportedDirectory(game.Directory))).ToArray());
             });
 
             if (initial) expanded = _session.SessionMode ? _session.GameDirectory : snapshot.DefaultGame?.Directory;
@@ -76,7 +76,7 @@ public partial class LaunchLibraryPage : UserControl
                 if (!available) return (Game: game, Session: (LauncherSession?)null, Error: Strings.ThisFolderDoesNotContainGame);
                 try
                 {
-                    return (Game: game, Session: game.IsRwx ? _session : await _window.GetGameSessionAsync(game), Error: (string?)null);
+                    return (Game: game, Session: await _window.GetGameSessionAsync(game), Error: (string?)null);
                 }
                 catch (Exception failure)
                 {
@@ -135,7 +135,7 @@ public partial class LaunchLibraryPage : UserControl
         var clone = new MenuItem { Header = Strings.CloneGame };
         var rename = new MenuItem { Header = Strings.RenameGame };
         var remove = new MenuItem { Header = Strings.RemoveGame };
-        setDefault.Click += async (_, _) => await SetDefaultGameAsync(directory);
+        setDefault.Click += async (_, _) => await ToggleDefaultGameAsync(directory);
         clone.Click += async (_, _) => await CloneGameAsync(directory);
         rename.Click += async (_, _) => await EditGameNameAsync(directory, rename: true);
         remove.Click += async (_, _) => await RemoveGameAsync(directory);
@@ -147,7 +147,9 @@ public partial class LaunchLibraryPage : UserControl
         {
             var settings = LauncherSettings.Load();
             var added = settings.FindGame(directory) is not null;
-            setDefault.IsEnabled = added && !LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, directory);
+            var isDefault = added && LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, directory);
+            setDefault.Header = isDefault ? Strings.CancelDefaultGame : Strings.SetDefaultGame;
+            setDefault.IsEnabled = added;
             clone.IsEnabled = added && !settings.FindGame(directory)!.IsRwx && CanCloneGame(directory);
             rename.IsEnabled = added;
             remove.IsEnabled = added && CanRemoveGame(directory);
@@ -211,18 +213,20 @@ public partial class LaunchLibraryPage : UserControl
         return string.IsNullOrWhiteSpace(safe) ? "Game Copy" : safe;
     }
 
-    private async Task SetDefaultGameAsync(string directory)
+    private async Task ToggleDefaultGameAsync(string directory)
     {
         try
         {
             var settings = LauncherSettings.Load();
-            if (settings.FindGame(directory) is not { } game
-                || LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, game.Directory))
+            if (settings.FindGame(directory) is not { } game)
                 return;
 
-            settings.GameDirectory = game.Directory;
+            settings.GameDirectory = LauncherSettings.SameDirectory(settings.DefaultGame?.Directory, game.Directory)
+                ? null
+                : game.Directory;
             settings.Save();
             await ShowGamesAsync();
+            _window.RefreshExtensionSections();
         }
         catch (Exception failure)
         {
@@ -231,7 +235,7 @@ public partial class LaunchLibraryPage : UserControl
     }
 
     private bool CanRemoveGame(string directory) =>
-        !_runningRwx.Contains(directory) && _cards.GetValueOrDefault(directory) is not { CanRemove: false };
+        _cards.GetValueOrDefault(directory) is not { CanRemove: false };
 
     private async Task RemoveGameAsync(string directory)
     {

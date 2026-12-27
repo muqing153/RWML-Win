@@ -321,7 +321,7 @@ public sealed partial class ExtensionCatalogPage : UserControl
                 Strings.ExtensionsConfirmPreview, Strings.CommonCancel))
                 return;
 
-            if (gameDirectory is not null && !GameLocator.IsGameDirectory(gameDirectory))
+            if (gameDirectory is not null && !GameLocator.IsSupportedDirectory(gameDirectory))
                 throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);
             if (gameDirectory is not null && !GameInstaller.HasRwmlEngine(gameDirectory))
                 throw new InvalidOperationException(Strings.RwmlEngineRequiredForExtensions);

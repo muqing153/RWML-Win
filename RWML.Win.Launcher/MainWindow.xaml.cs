@@ -279,30 +279,54 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
             var settings = LauncherSettings.Load();
             var destination = new System.Windows.Controls.ComboBox { MinWidth = 280 };
             System.Windows.Automation.AutomationProperties.SetName(destination, Strings.ExtensionsImportDestination);
-            destination.Items.Add(new ComboBoxItem
+            var globalOption = new ComboBoxItem
             {
                 Content = Strings.GlobalExtensions,
+                Tag = new ExtensionImportTarget(null),
                 ToolTip = LauncherSettings.GlobalExtensionDirectory,
-            });
-            destination.SelectedIndex = 0;
+            };
+            destination.Items.Add(globalOption);
+            destination.SelectedItem = globalOption;
             var defaultGame = settings.DefaultGame;
             foreach (var game in settings.OrderedGames())
             {
-                var unavailable = game.IsRwx ? Strings.RwxLauncherLimits
-                    : !GameLocator.IsGameDirectory(game.Directory) ? Strings.ThisFolderDoesNotContainGame
+                var unavailable = !GameLocator.IsSupportedDirectory(game.Directory) ? Strings.ThisFolderDoesNotContainGame
                     : !GameInstaller.HasRwmlEngine(game.Directory) ? Strings.RwmlEngineRequiredForExtensions
                     : null;
                 var option = new ComboBoxItem
                 {
                     Content = game.Name,
-                    Tag = game.Directory,
+                    Tag = new ExtensionImportTarget(game.Directory),
                     IsEnabled = unavailable is null,
                     ToolTip = unavailable ?? game.Directory,
                 };
                 ToolTipService.SetShowOnDisabled(option, true);
                 destination.Items.Add(option);
-                if (game == defaultGame && option.IsEnabled)
+                if (game != defaultGame) continue;
+
+                var customDirectory = game.CustomExtensionDirectory;
+                if (!string.IsNullOrWhiteSpace(customDirectory))
+                {
+                    var customOption = new ComboBoxItem
+                    {
+                        Content = game.Name + " · " + Strings.CustomExtensionDirectory,
+                        Tag = new ExtensionImportTarget(game.Directory, customDirectory),
+                        IsEnabled = unavailable is null,
+                        ToolTip = unavailable ?? customDirectory,
+                    };
+                    ToolTipService.SetShowOnDisabled(customOption, true);
+                    destination.Items.Add(customOption);
+                    if (customOption.IsEnabled)
+                        destination.SelectedItem = customOption;
+                }
+                else if (game.UseGlobalExtensions)
+                {
+                    destination.SelectedItem = globalOption;
+                }
+                else if (option.IsEnabled)
+                {
                     destination.SelectedItem = option;
+                }
             }
 
             var result = await FluentDialogs.ShowAsync(this, new ContentDialog
@@ -313,10 +337,12 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
                 CloseButtonText = Strings.CommonCancel,
                 DefaultButton = ContentDialogButton.Primary,
             });
-            if (result == ContentDialogResult.Primary && destination.SelectedItem is ComboBoxItem target && IsLoaded)
+            if (result == ContentDialogResult.Primary
+                && destination.SelectedItem is ComboBoxItem { Tag: ExtensionImportTarget importTarget } && IsLoaded)
             {
                 Navigate("extensions");
-                await ((ExtensionManagerPage)_pages["extensions"]).ImportFilesToAsync(archives, target.Tag as string);
+                await ((ExtensionManagerPage)_pages["extensions"]).ImportFilesToAsync(archives,
+                    importTarget.GameDirectory, importTarget.CustomDirectory);
             }
         }
         finally
@@ -330,6 +356,8 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         Navigate("extensions");
         return ((ExtensionManagerPage)_pages["extensions"]).ImportFilesAsync(archives);
     }
+
+    private sealed record ExtensionImportTarget(string? GameDirectory, string? CustomDirectory = null);
 
     private void ApplyLanguage()
     {

@@ -94,7 +94,7 @@ public sealed class LauncherSession : IDisposable
         var targets = new List<ExtensionInstallTarget>();
         var games = LauncherSettings.Load().Games;
         AddTarget(null, Strings.InstallToGlobal);
-        foreach (var game in games.Where(game => !game.IsRwx))
+        foreach (var game in games)
             AddTarget(game.Directory, game.Name);
         if (HasGame && !games.Any(game => LauncherSettings.SameDirectory(game.Directory, GameDirectory)))
             AddTarget(GameDirectory, Path.GetFileName(GameDirectory));
@@ -167,11 +167,11 @@ public sealed class LauncherSession : IDisposable
 
     public bool VersionPrompted { get; set; }
 
-    public string GameJar => Path.Combine(GameDirectory, GameLocator.JarName);
+    public string GameJar => GameInstaller.EnginePath(GameDirectory);
 
     internal bool HasRwmlEngine => HasGame && GameInstaller.HasRwmlEngine(GameDirectory);
 
-    public bool HasGameExecutable => HasGame && GameLocator.PreferredExecutable(GameDirectory) is not null;
+    public bool HasGameExecutable => HasGame && (RwxGame.IsDirectory(GameDirectory) || GameLocator.PreferredExecutable(GameDirectory) is not null);
 
     public static LauncherSession Create(IReadOnlyList<string> arguments)
     {
@@ -254,7 +254,7 @@ public sealed class LauncherSession : IDisposable
         if (!string.IsNullOrWhiteSpace(explicitDirectory))
         {
             var full = Path.GetFullPath(explicitDirectory.Trim('"'));
-            if (GameLocator.IsGameDirectory(full))
+            if (GameLocator.IsSupportedDirectory(full))
                 return full;
 
             throw new InvalidOperationException(
@@ -266,14 +266,14 @@ public sealed class LauncherSession : IDisposable
         if (!sessionMode && !noLauncherMode)
         {
             var preferred = settings.DefaultGame;
-            return preferred is not null && GameLocator.IsGameDirectory(preferred.Directory)
+            return preferred is not null && GameLocator.IsSupportedDirectory(preferred.Directory)
                 ? preferred.Directory : string.Empty;
         }
 
         // Explicit Steam and headless launches still resolve their game directory without
         // registering a game profile or changing the user's default.
         var directory = LaunchService.InstalledGameDirectory(launcherPath)
-            ?? (GameLocator.IsGameDirectory(settings.GameDirectory) ? settings.GameDirectory : null)
+            ?? (GameLocator.IsSupportedDirectory(settings.GameDirectory) ? settings.GameDirectory : null)
             ?? (noLauncherMode ? GameLocator.Detect() : null);
         if (directory is not null) return directory;
         if (noLauncherMode) throw new InvalidOperationException(Strings.ThisFolderDoesNotContainGame);

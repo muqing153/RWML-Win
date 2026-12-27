@@ -231,6 +231,15 @@ namespace Rwml.Win.Launcher.Localization {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Cancel default game.
+        /// </summary>
+        public static string CancelDefaultGame {
+            get {
+                return ResourceManager.GetString("CancelDefaultGame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cancel launch.
         /// </summary>
         public static string CancelLaunch {
@@ -2382,6 +2391,8 @@ namespace Rwml.Win.Launcher.Localization {
         public static string UnsupportedGameFolder => ResourceManager.GetString(nameof(UnsupportedGameFolder), resourceCulture)!;
         public static string RwxGameType => ResourceManager.GetString(nameof(RwxGameType), resourceCulture)!;
         public static string RwxMissingExecutable => ResourceManager.GetString(nameof(RwxMissingExecutable), resourceCulture)!;
-        public static string RwxLauncherLimits => ResourceManager.GetString(nameof(RwxLauncherLimits), resourceCulture)!;
+        public static string RemoveRwxConfirm => ResourceManager.GetString(nameof(RemoveRwxConfirm), resourceCulture)!;
+        public static string RwxEngineRemoved => ResourceManager.GetString(nameof(RwxEngineRemoved), resourceCulture)!;
+        public static string RwxNativeOnly => ResourceManager.GetString(nameof(RwxNativeOnly), resourceCulture)!;
     }
 }

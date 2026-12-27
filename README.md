@@ -39,11 +39,19 @@ RWML-Win 用于集中管理电脑上的多个《铁锈战争》安装。你可�
 
 展开游戏卡片可打开游戏目录、数据目录和日志。启动过程中可以选择「取消启动」。游戏就绪后可从启动器选择「关闭游戏」，确认弹窗会提醒先保存进度。启动日志保留到下一次启动。「设置」中的「游戏运行时保持启动器可见」控制游戏就绪后的窗口显示。
 
-拓展可按游戏选择本地或全局来源。未安装 RWML 引擎的游戏会显示安装提示，其拓展操作处于禁用状态。移除某个游戏的 RWML 引擎时，启动器会校验并还原 `game-lib.jar.original`，然后停用该游戏的拓展功能。扩展改动在下次启动游戏时生效。
+拓展可按游戏选择本地或全局来源。未安装 RWML 引擎的游戏会显示安装提示，其拓展操作处于禁用状态。移除原版铁锈战争的 RWML 引擎时，启动器会校验并还原 `game-lib.jar.original`，然后停用该游戏的拓展功能。扩展改动在下次启动游戏时生效。
+
+## RWX（Windows x64）
+
+在「启动游戏」中手动添加包含 `RWX.exe` 的目录。展开游戏卡片，选择安装或更新 RWML 引擎，可下载发行版或导入本地 `game-lib.jar`。启动器将引擎单独保存为 `rwml-engine.jar`，保留 `RWX.exe` 和 `app/RWX.cfg`。
+
+- 点击「启动游戏」时，兼容且已安装 RWML 引擎的版本会自动使用 Java 25 或更高版本加载引擎和扩展，其他版本直接运行 `RWX.exe`。启动过程中可点击「取消启动」，游戏就绪后可点击「关闭游戏」。卸载引擎后保留扩展和设置。
+- 支持在 `app/natives` 中提供 `lwjgl64.dll` 和 `rocketConnector64.dll` 的 jpackage 版本。若游戏根目录含有旧版 `RWXConnector.dll`，启动器还会从根目录预加载配套的 `freetype.dll` 和 `librocket64.dll`。RWML 模式优先使用引擎中的同名 Java 类，RWX 特有的改动可能只在原生模式下生效。
+- 仅通过 JAR 提供 LWJGL 3 且没有上述两项原生库的安装包（如 RWX 1.2.0 的 Compose 版）仅支持原生启动，无法加载 RWML 扩展。
 
 ## 从源码生成安装包
 
-在装有 .NET SDK 和 Inno Setup 6.7 或更高版本的 Windows 上，从仓库根目录运行：
+在装有 .NET SDK、JDK 17 或更高版本（`javac` 需在 PATH 中）和 Inno Setup 6.7 或更高版本的 Windows 上，从仓库根目录运行：
 
 ```powershell
 .\packaging\Build-Installer.ps1

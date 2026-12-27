@@ -1,16 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using Rwml.Win.Launcher.Dialogs;
-using Rwml.Win.Launcher.Localization;
 
 namespace Rwml.Win.Launcher.Pages.Launch;
 
 public partial class LaunchLibraryPage
 {
-    private readonly HashSet<string> _runningRwx = new(StringComparer.OrdinalIgnoreCase);
-    internal bool IsRwxRunning(string directory) => _runningRwx.Contains(directory);
-
     private static string RwxExecutable(string directory) => Path.Combine(directory, "RWX.exe");
 
     internal static bool IsRwxDirectory(string directory) => File.Exists(RwxExecutable(directory));
@@ -36,30 +31,5 @@ public partial class LaunchLibraryPage
         }
 
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "RWX");
-    }
-
-    internal async Task StartRwxAsync(string directory)
-    {
-        if (!_runningRwx.Add(directory)) return;
-        UpdateStartAvailability();
-        try
-        {
-            if (!IsRwxDirectory(directory)) throw new FileNotFoundException(Strings.RwxMissingExecutable);
-            using var process = Process.Start(new ProcessStartInfo(RwxExecutable(directory))
-            {
-                WorkingDirectory = directory,
-                UseShellExecute = false,
-            }) ?? throw new InvalidOperationException(Strings.LaunchFailed);
-            await process.WaitForExitAsync();
-        }
-        catch (Exception failure) when (failure is IOException or Win32Exception or InvalidOperationException)
-        {
-            FluentDialogs.ShowInfo(_window, Strings.LaunchFailed, failure.Message, Strings.CommonClose);
-        }
-        finally
-        {
-            _runningRwx.Remove(directory);
-            UpdateStartAvailability();
-        }
     }
 }

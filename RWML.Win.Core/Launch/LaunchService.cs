@@ -94,7 +94,7 @@ public static class LaunchService
     /// <param name="gameDirectory">游戏安装目录。</param>
     /// <returns>可执行文件的完整路径。</returns>
     public static string GameExecutable(string gameDirectory) =>
-        GameLocator.PreferredExecutable(gameDirectory)
+        RwxGame.IsDirectory(gameDirectory) ? Path.Combine(gameDirectory, RwxGame.Executable) : GameLocator.PreferredExecutable(gameDirectory)
         ?? throw new InvalidOperationException(
             GameLocator.MaximumExecutable + " was not found. Verify the game files in Steam.");
 
@@ -110,8 +110,8 @@ public static class LaunchService
         IProgress<JavaProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var directory = Path.GetFullPath(gameDirectory);
-        var jar = Path.Combine(directory, GameLocator.JarName);
-        if (GameInstaller.IsRwmlJar(jar))
+        var jar = GameInstaller.EnginePath(directory);
+        if (GameInstaller.IsRwmlJar(jar) && (!RwxGame.IsDirectory(directory) || RwxGame.HasEngineNatives(directory)))
         {
             // 原生可执行文件会先启动自带的 Java 13；较旧的 RWML 版本即使带有
             // --rwml-no-launcher 也会在查找更新 JVM 之前弹出 Swing 对话框，因此这里先
@@ -122,9 +122,22 @@ public static class LaunchService
             var java = JavaRuntime.JavaExecutable(home)
                 ?? throw new FileNotFoundException("Java executable not found in " + home);
             // libs 目录下的所有 JAR 连同 RWML 主 JAR 与游戏目录一起组成类路径。
-            var libraries = Directory.EnumerateFiles(Path.Combine(directory, "libs"), "*.jar")
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> libraries;
+            var nativePath = ".";
+            var needsBootstrap = false;
+            if (RwxGame.IsDirectory(directory))
+            {
+                (libraries, needsBootstrap) = RwxGame.ReadLayout(directory);
+                nativePath = Path.Combine(directory, "app", "natives");
+            }
+            else
+            {
+                libraries = Directory.EnumerateFiles(Path.Combine(directory, "libs"), "*.jar")
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+            }
             var classPath = string.Join(Path.PathSeparator, libraries.Prepend(jar).Append(directory));
+            if (needsBootstrap)
+                classPath = RwxGame.PrepareBootstrap(directory) + Path.PathSeparator + classPath;
             var args = GameArguments(forwarded);
             // 与原版启动器的默认参数保持一致；RWML 仍会应用已保存的 JVM 覆写设置。
             var command = new List<string>
@@ -132,8 +145,8 @@ public static class LaunchService
                 // LaunchMonitor 按 UTF-8 解码两条管道；否则 Java 控制台流可能使用
                 // Windows 代码页，与 file.encoding 无关。
                 "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
-                "-Djava.library.path=.", "-Xmx1000M", "-javaagent:" + jar,
-                "-cp", classPath, "com.corrodinggames.rts.java.Main",
+                "-Djava.library.path=" + nativePath, "-Xmx1000M", "-javaagent:" + jar,
+                "-cp", classPath, needsBootstrap ? "RwxMain" : "com.corrodinggames.rts.java.Main",
             };
             if (!args.Contains("-log", StringComparer.OrdinalIgnoreCase))
             {
@@ -171,6 +184,16 @@ public static class LaunchService
         };
         // 通过环境变量告知游戏它由外部启动器启动。
         info.Environment["RWML_EXTERNAL_LAUNCHER"] = "1";
+        if (RwxGame.IsDirectory(plan.WorkingDirectory))
+        {
+            // JDK 加载 native 库时依赖库按 PATH 解析；RWX 的 libRocket 等 DLL 位于
+            // app\natives，而 java.exe 的目录并不是这里，必须显式加入 PATH。
+            var natives = Path.Combine(plan.WorkingDirectory, "app", "natives");
+            var path = info.Environment.TryGetValue("PATH", out var current) ? current : null;
+            info.Environment["PATH"] = string.IsNullOrEmpty(path)
+                ? natives
+                : natives + Path.PathSeparator + path;
+        }
         foreach (var argument in plan.Arguments)
         {
             info.ArgumentList.Add(argument);
@@ -204,7 +227,7 @@ public static class LaunchService
             var profile = LauncherSettings.Load().FindGame(plan.WorkingDirectory);
             if (plan.ExpectsRwmlStaging && profile?.ExtensionDirectoryOverride is { } directory)
             {
-                var jar = Path.Combine(plan.WorkingDirectory, GameLocator.JarName);
+                var jar = GameInstaller.EnginePath(plan.WorkingDirectory);
                 extensions = await Task.Run(() =>
                 {
                     if (!string.IsNullOrWhiteSpace(profile.CustomExtensionDirectory))

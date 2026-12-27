@@ -61,7 +61,7 @@ internal static class GameInstance
     {
         directory = Normalize(directory);
         using var current = Process.GetCurrentProcess();
-        foreach (var name in new[] { "Rusted Warfare", "Rusted Warfare - 64",
+        foreach (var name in new[] { RwxGame.Executable[..^4], "Rusted Warfare", "Rusted Warfare - 64",
                      "Rusted Warfare.exe", "Rusted Warfare - 64.exe",
                      GameLocator.ExecutableBackup, GameLocator.MaximumExecutableBackup })
         {
@@ -112,7 +112,7 @@ internal static class GameInstance
     {
         var arguments = Regex.Matches(command, """(?:[^\s"]|"[^"]*")+""")
             .Select(match => match.Value.Replace("\"", "")).ToArray();
-        var gameJar = Path.Combine(Normalize(directory), GameLocator.JarName);
+        var gameJar = GameInstaller.EnginePath(Normalize(directory));
         for (var index = 1; index + 1 < arguments.Length; index++)
         {
             var option = arguments[index];
@@ -121,7 +121,7 @@ internal static class GameInstance
                 return MatchesJar(value, gameJar);
             if (option is "-cp" or "-classpath" or "--class-path"
                 && arguments.Skip(index + 2).Any(argument =>
-                    argument is "com.corrodinggames.rts.java.Main" or "com.corrodinggames.rts.java.MainLauncher"))
+                    argument is "RwxMain" or "com.corrodinggames.rts.java.Main" or "com.corrodinggames.rts.java.MainLauncher"))
                 return value.Split(Path.PathSeparator).Any(path => MatchesJar(path, gameJar));
         }
         return false;

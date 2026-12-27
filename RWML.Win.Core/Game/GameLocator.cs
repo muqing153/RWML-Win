@@ -123,6 +123,9 @@ public static partial class GameLocator
         return null;
     }
 
+    public static bool IsSupportedDirectory(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && (IsGameDirectory(path) || RwxGame.IsDirectory(path));
+
     /// <summary>当目录同时包含引擎 jar 与任一游戏可执行文件时，即视为合格目录。</summary>
     /// <param name="path">待检查的目录路径。</param>
     /// <returns>是否为游戏目录。</returns>

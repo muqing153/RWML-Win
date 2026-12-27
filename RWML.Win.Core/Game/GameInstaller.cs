@@ -56,7 +56,14 @@ public static class GameInstaller
             throw new InvalidOperationException("RWML requires 64-bit Windows.");
         }
 
-        GameLocator.        VerifyInstallation(directory);
+        var rwx = RwxGame.IsDirectory(directory);
+        using var reservation = rwx ? GameInstance.Reserve(directory) : null;
+        if (rwx)
+        {
+            GameInstance.CheckExisting(directory, log);
+            RwxGame.ReadLayout(directory);
+        }
+        else GameLocator.VerifyInstallation(directory);
         EnsureGameStopped(directory);
         ValidatePayload(payload.Path);
 
@@ -71,7 +78,9 @@ public static class GameInstaller
             bundledRuntime = true;
         }
 
-        var target = Path.Combine(directory, JarName);
+        var target = EnginePath(directory);
+        if (rwx && File.Exists(target) && !IsRwmlJar(target))
+            throw new IOException("Cannot replace an unrelated file: " + target);
         var installedHash = Sha256(target);
         if (string.Equals(payloadHash, installedHash, StringComparison.OrdinalIgnoreCase))
         {
@@ -81,7 +90,7 @@ public static class GameInstaller
                 GameDirectory = directory,
                 Version = engineVersion,
                 InstalledSha256 = installedHash,
-                OriginalBackedUp = File.Exists(Path.Combine(directory, BackupName)),
+                OriginalBackedUp = !rwx && File.Exists(Path.Combine(directory, BackupName)),
                 AlreadyCurrent = true,
                 BundledRuntime = bundledRuntime,
             };
@@ -91,19 +100,25 @@ public static class GameInstaller
         }
 
         var backup = Path.Combine(directory, BackupName);
-        var backedUp = File.Exists(backup);
-        if (!backedUp && !IsRwmlJar(target))
+        var backedUp = !rwx && File.Exists(backup);
+        if (!rwx && !backedUp && !IsRwmlJar(target))
         {
             File.Copy(target, backup, false);
             backedUp = true;
             log?.Invoke("Backed up the original game-lib.jar.");
         }
 
-        var staged = Path.Combine(directory, JarName + ".new");
+        var staged = target + ".new-" + Guid.NewGuid().ToString("N");
         try
         {
-            File.Copy(payload.Path, staged, true);
-            if (File.Exists(target))
+            File.Copy(payload.Path, staged);
+            if (rwx && Sha256(staged) != payloadHash)
+                throw new IOException("RWML payload changed during installation.");
+            if (rwx)
+            {
+                File.Move(staged, target, overwrite: true);
+            }
+            else if (File.Exists(target))
             {
                 try
                 {
@@ -168,6 +183,11 @@ public static class GameInstaller
 
     public static bool Restore(string directory, Action<string>? log)
     {
+        if (RwxGame.IsDirectory(directory))
+        {
+            RestoreOriginalEngine(directory, log);
+            return true;
+        }
         if (!GameLocator.IsGameDirectory(directory))
         {
             throw new InvalidOperationException(
@@ -201,6 +221,14 @@ public static class GameInstaller
         using var gameLock = GameInstance.Reserve(directory);
         GameInstance.CheckExisting(directory, log);
         if (!HasRwmlEngine(directory)) return;
+        if (RwxGame.IsDirectory(directory))
+        {
+            File.Delete(EnginePath(directory));
+            SafeDelete(RwxGame.Bootstrap(directory));
+            SafeDelete(InstallState.PathFor(directory));
+            log?.Invoke("Removed RWML. RWX.exe is unchanged.");
+            return;
+        }
 
         var backup = Path.Combine(directory, BackupName);
         var target = Path.Combine(directory, JarName);
@@ -224,8 +252,10 @@ public static class GameInstaller
         }
     }
 
-    public static bool HasRwmlEngine(string directory) =>
-        IsRwmlJar(Path.Combine(directory, GameLocator.JarName));
+    public static string EnginePath(string directory) =>
+        Path.Combine(directory, RwxGame.IsDirectory(directory) ? RwxGame.Engine : JarName);
+
+    public static bool HasRwmlEngine(string directory) => IsRwmlJar(EnginePath(directory));
 
     public static bool IsRwmlJar(string path)
     {

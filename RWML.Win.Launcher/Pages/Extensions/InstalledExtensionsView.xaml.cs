@@ -19,6 +19,7 @@ public partial class InstalledExtensionsView : UserControl
     private readonly ExtensionLibrary _library;
     private readonly bool _global;
     private readonly bool _reference;
+    private readonly bool _allowImport;
     internal event EventHandler? ArchivesChanged;
     private readonly ObservableCollection<ExtensionItem> _installed = new();
     private string _installedQuery = string.Empty;
@@ -27,13 +28,14 @@ public partial class InstalledExtensionsView : UserControl
     private InstalledSnapshot? _snapshot;
 
     internal InstalledExtensionsView(LauncherSession session, MainWindow window,
-        ExtensionLibrary library, bool global = false, bool reference = false)
+        ExtensionLibrary library, bool global = false, bool reference = false, bool allowImport = false)
     {
         _session = session;
         _window = window;
         _library = library;
         _global = global;
         _reference = reference;
+        _allowImport = allowImport;
         InitializeComponent();
         InstalledList.ItemsSource = _installed;
 
@@ -48,7 +50,7 @@ public partial class InstalledExtensionsView : UserControl
             OpenExtensionsButton.Visibility = Visibility.Collapsed;
             RefreshButton.Visibility = Visibility.Collapsed;
         }
-        if (reference) ImportButton.Visibility = Visibility.Collapsed;
+        if (reference && !allowImport) ImportButton.Visibility = Visibility.Collapsed;
     }
 
     internal void RefreshInstalled()
@@ -481,7 +483,7 @@ public partial class InstalledExtensionsView : UserControl
 
     internal async Task ImportFilesAsync(string[] paths)
     {
-        if (IsImporting || _reference) return;
+        if (IsImporting || (_reference && !_allowImport)) return;
         if (!_global && !_session.HasRwmlEngine)
         {
             ShowError(Strings.RwmlEngineRequiredForExtensions);
@@ -513,7 +515,7 @@ public partial class InstalledExtensionsView : UserControl
         }
     }
 
-    private bool LocalDirectoryChanged() => _session.HasGame
+    private bool LocalDirectoryChanged() => !_reference && _session.HasGame
         && !Rwml.Win.Core.Config.LauncherSettings.SameDirectory(_library.Directory,
             Rwml.Win.Core.Launch.GameExtensionScope.LocalDirectory(_session.GameDirectory));
 

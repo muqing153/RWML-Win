@@ -10,4 +10,11 @@
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.1" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(IntermediateOutputPath)RwxMain.class" LogicalName="RwxMain.class" />
+  </ItemGroup>
+  <Target Name="CompileRwxMain" BeforeTargets="PrepareResources"
+          Inputs="Launch/RwxMain.java" Outputs="$(IntermediateOutputPath)RwxMain.class">
+    <Exec Command="javac --release 17 -encoding UTF-8 -d &quot;$(IntermediateOutputPath).&quot; Launch/RwxMain.java" />
+  </Target>
 </Project>

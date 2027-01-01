@@ -52,6 +52,12 @@
                         <ui:FontIcon Glyph="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem x:Name="ModsNav" Content="{x:Static loc:Strings.ModsTitle}"
+                                       TargetPageTag="mods" TargetPageType="{x:Type extensionPages:ModsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon Glyph="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="ExtensionsNav" Content="{x:Static loc:Strings.ExtensionsTitle}"
                                        TargetPageTag="extensions" TargetPageType="{x:Type extensionPages:ExtensionManagerPage}">
                     <ui:NavigationViewItem.Icon>

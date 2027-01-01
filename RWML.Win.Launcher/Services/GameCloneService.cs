@@ -14,7 +14,6 @@ internal static class GameCloneService
         "assets",
         "res",
         "libs",
-        "mods",
         "jvm",
         "jvm64",
     };
@@ -63,6 +62,28 @@ internal static class GameCloneService
             TryDelete(target);
             throw;
         }
+    }
+
+    // Older clones linked the entire mods tree to their source installation.
+    internal static void DetachSharedMods(string game)
+    {
+        var mods = Path.Combine(game, "mods");
+        if (new DirectoryInfo(mods).LinkTarget is null) return;
+        var staged = mods + "." + Guid.NewGuid().ToString("N");
+        var backup = staged + ".link";
+        try
+        {
+            CopyDirectory(mods, staged);
+            Directory.Move(mods, backup);
+            try { Directory.Move(staged, mods); }
+            catch
+            {
+                Directory.Move(backup, mods);
+                throw;
+            }
+            Directory.Delete(backup);
+        }
+        finally { TryDelete(staged); }
     }
 
     private static bool TryCreateDirectoryLink(string link, string target)

@@ -36,25 +36,6 @@ public partial class ExtensionManagerPage : UserControl
     internal bool IsImporting => _global.IsImporting
         || _games.Values.Any(game => game.Local.IsImporting || game.VisibleExtensions.IsImporting);
 
-    internal async Task ImportFilesAsync(string[] archives)
-    {
-        if (IsImporting) return;
-        await LoadSectionsAsync();
-        if (IsImporting) return;
-        var settings = LauncherSettings.Load();
-        var game = settings.DefaultGame;
-        if (game is null || !_games.TryGetValue(game.Directory, out var section))
-        {
-            var message = settings.Games.Count == 0 ? Strings.AddGameHint
-                : game is null ? Strings.ChooseDefaultGameBeforeImport
-                : game.IsRwx ? Strings.RwxMissingExecutable : Strings.ThisFolderDoesNotContainGame;
-            FluentDialogs.ShowInfo(_window, Strings.ExtensionsImport, message, Strings.CommonClose);
-            return;
-        }
-
-        await ImportIntoGameAsync(archives, game.Directory, section);
-    }
-
     internal async Task ImportFilesToAsync(string[] archives, string? gameDirectory, string? customDirectory = null)
     {
         if (IsImporting) return;

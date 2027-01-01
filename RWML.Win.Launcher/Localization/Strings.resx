@@ -1027,4 +1027,45 @@ Java: {3}</value>
   <data name="ExtensionsSourceNestedArchives" xml:space="preserve">
     <value>JAR files were found in {0}. Select that subfolder as the extension source.</value>
   </data>
+  <data name="ModsTitle" xml:space="preserve">
+    <value>Mods</value>
+  </data>
+  <data name="ModsEmpty" xml:space="preserve">
+    <value>No mods in this game yet</value>
+  </data>
+  <data name="ModsNoGame" xml:space="preserve">
+    <value>No games added</value>
+  </data>
+  <data name="ModsHint" xml:space="preserve">
+    <value>Drop .rwmod files here or use Import. Changes take effect the next time the game starts.</value>
+  </data>
+  <data name="ModsImport" xml:space="preserve">
+    <value>Import mods</value>
+  </data>
+  <data name="ModsTarget" xml:space="preserve">
+    <value>Choose a game for these mods</value>
+  </data>
+  <data name="ModsDuplicate" xml:space="preserve">
+    <value>A mod with this name already exists.</value>
+  </data>
+  <data name="ModsRefresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ModsOverwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="ModsOverwriteConfirm" xml:space="preserve">
+    <value>The following mods already exist:
+{0}
+Overwrite them? Their enabled state will be kept.</value>
+  </data>
+  <data name="ModsDelete" xml:space="preserve">
+    <value>Delete mod</value>
+  </data>
+  <data name="ModsDeleteConfirm" xml:space="preserve">
+    <value>Delete {0}? The mod file and its enabled/disabled setting will be removed from this game.</value>
+  </data>
+  <data name="ArchiveBusy" xml:space="preserve">
+    <value>Another import is in progress. Please try again later.</value>
+  </data>
 </root>

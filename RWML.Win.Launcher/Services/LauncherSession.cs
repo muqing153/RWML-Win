@@ -192,14 +192,18 @@ public sealed class LauncherSession : IDisposable
         session.ActivateEngineVersion();
         // Explorer passes absolute file paths when files are dropped onto the executable.
         // Require an archive-only invocation so paths used as game option values stay intact.
-        var startupArchives = !sessionMode && !noLauncherMode && forwarded.All(path =>
-            Path.IsPathFullyQualified(path) && IsExtensionArchive(path))
+        var startupArchives = !sessionMode && !noLauncherMode && forwarded.All(IsImportArchive)
             ? forwarded.ToArray()
             : [];
         session.StartupArchives = startupArchives;
         if (startupArchives.Length > 0) session.ForwardedArguments = [];
         return session;
     }
+
+    internal static bool IsMod(string path) => path.EndsWith(".rwmod", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsImportArchive(string path) =>
+        Path.IsPathFullyQualified(path) && (IsExtensionArchive(path) || IsMod(path));
 
     internal static bool IsExtensionArchive(string path) =>
         path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)

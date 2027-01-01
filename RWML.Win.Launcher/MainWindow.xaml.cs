@@ -223,7 +223,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
     internal Task StartSteamGameAsync() =>
         ((LaunchLibraryPage)_pages["launch"]).StartSteamGameAsync(_session.GameDirectory);
 
-    private string[] GetExtensionArchives(DragEventArgs e)
+    private string[] GetArchives(DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop))
         {
@@ -238,7 +238,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
             return [];
         }
 
-        var archives = FilterExtensionArchives(paths);
+        var archives = FilterArchives(paths);
         if (archives.Length > 0)
         {
             e.Effects = DragDropEffects.Copy;
@@ -247,16 +247,17 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         return archives;
     }
 
-    private void PreviewFileDrag(object sender, DragEventArgs e) => GetExtensionArchives(e);
+    private void PreviewFileDrag(object sender, DragEventArgs e) => GetArchives(e);
 
     private async void DropFiles(object sender, DragEventArgs e) =>
-        await ImportDroppedArchivesAsync(GetExtensionArchives(e));
+        await ImportDroppedArchivesAsync(GetArchives(e));
 
     private bool CanAcceptArchiveDrop => !_closed && !_handlingArchiveDrop
+        && _pages.GetValueOrDefault("mods") is not ModsPage { Busy: true }
         && _pages.GetValueOrDefault("extensions") is not ExtensionManagerPage { IsImporting: true };
 
-    private static string[] FilterExtensionArchives(IEnumerable<string> paths) =>
-        paths.Where(path => Path.IsPathFullyQualified(path) && LauncherSession.IsExtensionArchive(path)).ToArray();
+    private static string[] FilterArchives(IEnumerable<string> paths) =>
+        paths.Where(LauncherSession.IsImportArchive).ToArray();
 
     private IntPtr ReceiveShellFileDrop(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -265,17 +266,32 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         handled = true;
         var paths = ShellFileDrop.ReadAndRelease(wParam, CanAcceptArchiveDrop);
         if (paths.Length > 0)
-            Dispatcher.InvokeAsync((Action)(async () => await ImportDroppedArchivesAsync(FilterExtensionArchives(paths))));
+            Dispatcher.InvokeAsync((Action)(async () => await ImportDroppedArchivesAsync(FilterArchives(paths))));
         return IntPtr.Zero;
     }
 
-    private async Task ImportDroppedArchivesAsync(string[] archives)
+    internal async Task ImportDroppedArchivesAsync(string[] archives)
     {
-        if (!CanAcceptArchiveDrop || archives.Length == 0) return;
+        if (archives.Length == 0) return;
+        if (!CanAcceptArchiveDrop)
+        {
+            FluentDialogs.ShowInfo(this, Title, Strings.ArchiveBusy, Strings.CommonClose);
+            return;
+        }
 
         _handlingArchiveDrop = true;
         try
         {
+            var mods = archives.Where(LauncherSession.IsMod).ToArray();
+            if (mods.Length > 0)
+            {
+                var onModsPage = RootNavigation.SelectedItem?.TargetPageType == typeof(ModsPage);
+                Navigate("mods");
+                await ((ModsPage)_pages["mods"]).ImportAsync(mods, onModsPage);
+                archives = archives.Where(LauncherSession.IsExtensionArchive).ToArray();
+                if (archives.Length == 0) return;
+            }
+
             var settings = LauncherSettings.Load();
             var destination = new System.Windows.Controls.ComboBox { MinWidth = 280 };
             System.Windows.Automation.AutomationProperties.SetName(destination, Strings.ExtensionsImportDestination);
@@ -351,12 +367,6 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         }
     }
 
-    internal Task ImportExtensionArchivesAsync(string[] archives)
-    {
-        Navigate("extensions");
-        return ((ExtensionManagerPage)_pages["extensions"]).ImportFilesAsync(archives);
-    }
-
     private sealed record ExtensionImportTarget(string? GameDirectory, string? CustomDirectory = null);
 
     private void ApplyLanguage()
@@ -365,6 +375,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         Title = Strings.LauncherTitle;
         WindowChrome.Content = Title;
         LaunchNav.Content = Strings.Play;
+        ModsNav.Content = Strings.ModsTitle;
         ExtensionsNav.Content = Strings.ExtensionsTitle;
         ExtensionCatalogNav.Content = Strings.ExtensionCatalog;
         SettingsNav.Content = Strings.Settings;
@@ -385,6 +396,7 @@ public partial class MainWindow : FluentWindow, INavigationViewPageProvider
         {
             page = key switch
             {
+                "mods" => new ModsPage(this),
                 "extensions" => new ExtensionManagerPage(this),
                 "extension-catalog" => new ExtensionCatalogPage(_session, this),
                 "settings" => new SettingsPage(_session, this),

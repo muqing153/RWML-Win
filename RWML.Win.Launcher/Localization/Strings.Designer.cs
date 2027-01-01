@@ -2394,5 +2394,18 @@ namespace Rwml.Win.Launcher.Localization {
         public static string RemoveRwxConfirm => ResourceManager.GetString(nameof(RemoveRwxConfirm), resourceCulture)!;
         public static string RwxEngineRemoved => ResourceManager.GetString(nameof(RwxEngineRemoved), resourceCulture)!;
         public static string RwxNativeOnly => ResourceManager.GetString(nameof(RwxNativeOnly), resourceCulture)!;
+        public static string ModsTitle => ResourceManager.GetString(nameof(ModsTitle), resourceCulture)!;
+        public static string ModsEmpty => ResourceManager.GetString(nameof(ModsEmpty), resourceCulture)!;
+        public static string ModsNoGame => ResourceManager.GetString(nameof(ModsNoGame), resourceCulture)!;
+        public static string ModsHint => ResourceManager.GetString(nameof(ModsHint), resourceCulture)!;
+        public static string ModsImport => ResourceManager.GetString(nameof(ModsImport), resourceCulture)!;
+        public static string ModsTarget => ResourceManager.GetString(nameof(ModsTarget), resourceCulture)!;
+        public static string ModsDuplicate => ResourceManager.GetString(nameof(ModsDuplicate), resourceCulture)!;
+        public static string ModsRefresh => ResourceManager.GetString(nameof(ModsRefresh), resourceCulture)!;
+        public static string ModsOverwrite => ResourceManager.GetString(nameof(ModsOverwrite), resourceCulture)!;
+        public static string ModsOverwriteConfirm => ResourceManager.GetString(nameof(ModsOverwriteConfirm), resourceCulture)!;
+        public static string ModsDelete => ResourceManager.GetString(nameof(ModsDelete), resourceCulture)!;
+        public static string ModsDeleteConfirm => ResourceManager.GetString(nameof(ModsDeleteConfirm), resourceCulture)!;
+        public static string ArchiveBusy => ResourceManager.GetString(nameof(ArchiveBusy), resourceCulture)!;
     }
 }

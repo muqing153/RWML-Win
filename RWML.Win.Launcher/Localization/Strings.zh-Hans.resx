@@ -1027,4 +1027,45 @@ Java：{3}</value>
   <data name="ExtensionsSourceNestedArchives" xml:space="preserve">
     <value>在 {0} 中找到了 JAR 文件。请选择该子目录作为拓展来源。</value>
   </data>
+  <data name="ModsTitle" xml:space="preserve">
+    <value>模组管理</value>
+  </data>
+  <data name="ModsEmpty" xml:space="preserve">
+    <value>此游戏还没有模组</value>
+  </data>
+  <data name="ModsNoGame" xml:space="preserve">
+    <value>尚未添加游戏</value>
+  </data>
+  <data name="ModsHint" xml:space="preserve">
+    <value>拖入 .rwmod 文件或点击导入。更改将在下次启动游戏时生效。</value>
+  </data>
+  <data name="ModsImport" xml:space="preserve">
+    <value>导入模组</value>
+  </data>
+  <data name="ModsTarget" xml:space="preserve">
+    <value>选择要导入模组的游戏</value>
+  </data>
+  <data name="ModsDuplicate" xml:space="preserve">
+    <value>已有同名模组，未覆盖。</value>
+  </data>
+  <data name="ModsRefresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="ModsOverwrite" xml:space="preserve">
+    <value>覆盖</value>
+  </data>
+  <data name="ModsOverwriteConfirm" xml:space="preserve">
+    <value>以下模组已存在：
+{0}
+是否覆盖？启用状态将保留。</value>
+  </data>
+  <data name="ModsDelete" xml:space="preserve">
+    <value>删除模组</value>
+  </data>
+  <data name="ModsDeleteConfirm" xml:space="preserve">
+    <value>删除 {0}？模组文件及其启用状态设置将从该游戏中移除。</value>
+  </data>
+  <data name="ArchiveBusy" xml:space="preserve">
+    <value>正在导入其他文件，请稍后重试。</value>
+  </data>
 </root>

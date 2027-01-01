@@ -18,6 +18,7 @@ namespace Rwml.Win.Launcher;
 public partial class App : Application
 {
     internal const string InstallSystemJavaArgument = "--rwml-install-system-java";
+    private readonly CancellationTokenSource _shutdown = new();
     private LauncherSession? _session;
     private EventWaitHandle? _activation;
     private RegisteredWaitHandle? _listener;
@@ -198,6 +199,13 @@ public partial class App : Application
 
             if (monitorId is null && !steamPlay && !await Task.Run(() => AcquireInstance(steamSession)))
             {
+                var files = LaunchService.ForwardedArguments(e.Args);
+                if (!steamSession && !e.Args.Contains(LaunchService.NoLauncher, StringComparer.OrdinalIgnoreCase)
+                    && files.Count > 0 && files.All(LauncherSession.IsImportArchive))
+                {
+                    try { await ArchiveActivation.SendAsync(files.ToArray()); }
+                    catch (OperationCanceledException ex) { throw new TimeoutException(Strings.ArchiveBusy, ex); }
+                }
                 Shutdown(0);
                 return;
             }
@@ -233,10 +241,12 @@ public partial class App : Application
                     window.Activate();
                 }), null, Timeout.Infinite, false);
 
+            if (!steamSession) _ = ListenForArchivesAsync(window);
             if (steamPlay) await window.StartSteamGameAsync();
             if (_session.StartupArchives.Length > 0)
             {
-                await window.ImportExtensionArchivesAsync(_session.StartupArchives);
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                await window.ImportDroppedArchivesAsync(_session.StartupArchives);
             }
         }
         catch (OperationCanceledException)
@@ -270,8 +280,25 @@ public partial class App : Application
         Shutdown(exitCode);
     }
 
+    private async Task ListenForArchivesAsync(MainWindow window)
+    {
+        try
+        {
+            await ArchiveActivation.ListenAsync(paths => Dispatcher.InvokeAsync((Action)(async () =>
+            {
+                if (!window.IsVisible) window.Show();
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+                await window.ImportDroppedArchivesAsync(paths);
+            }), DispatcherPriority.Loaded), _shutdown.Token);
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        catch (Exception ex) { Report(ex); }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _shutdown.Cancel();
         _session?.Dispose();
         _session = null;
         _listener?.Unregister(null);
